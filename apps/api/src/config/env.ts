@@ -28,6 +28,14 @@ const env = {
   r2AccessKeyId: process.env.R2_ACCESS_KEY_ID || "",
 
   r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
+
+  r2PresignedUrlExpiry: Number(
+    process.env.R2_PRESIGNED_URL_EXPIRY || 300
+  ),
+  
+  maxFileSizeMB: Number(
+    process.env.MAX_FILE_SIZE_MB || 25
+  ),
 };
 console.log("Working directory:", process.cwd());
 
@@ -40,4 +48,5 @@ console.log(
   "Firebase config value:",
   env.firebaseServiceAccount
 );
+
 export default env;

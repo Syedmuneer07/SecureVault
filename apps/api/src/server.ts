@@ -5,7 +5,7 @@ import helmet from "helmet";
 import env from "./config/env.js";
 import { connectDatabase } from "./config/database.js";
 import userRoutes from "./routes/user.routes.js";
-
+import { checkR2Connection } from "./services/r2Storage.service.js";
 import { User } from "./models/user.model.js";
 
 const app = express();
@@ -33,13 +33,29 @@ app.get("/health", (_req, res) => {
 app.use("/api/v1", userRoutes);
 
 const startServer = async (): Promise<void> => {
-  await connectDatabase();
-  await User.init();
-  app.listen(env.port, () => {
-    console.log(
-      `SecureVault API running on http://localhost:${env.port}`
+  try {
+    await connectDatabase();
+
+    await User.init();
+
+    await checkR2Connection();
+
+    app.listen(env.port, () => {
+      console.log(
+        `SecureVault API running on http://localhost:${env.port}`
+      );
+    });
+  } catch (error) {
+    console.error(
+      "Server startup failed:",
+      error instanceof Error
+        ? error.message
+        : "Unknown error"
     );
-  });
+
+    process.exit(1);
+  }
 };
+
 
 startServer();
