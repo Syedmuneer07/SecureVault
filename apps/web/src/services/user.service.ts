@@ -1,4 +1,4 @@
-import { apiRequest } from "../lib/firebase/api";
+import { apiRequest } from "../lib/api";
 
 export const syncUserWithBackend = async () => {
   return apiRequest("/users/sync", {

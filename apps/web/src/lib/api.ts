@@ -1,4 +1,4 @@
-import { auth } from "./auth";
+import { auth } from "./firebase/auth";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 

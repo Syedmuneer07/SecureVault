@@ -1,0 +1,166 @@
+import {
+    createKdfConfig,
+    deriveKeyFromPassword,
+  } from "./keyDerivation";
+  
+  import {
+    generateVaultKey,
+    wrapKey,
+    unwrapKey,
+  } from "./keyManagement";
+  
+  import {
+    randomBytes,
+    bytesToBase64,
+    base64ToBytes,
+  } from "./encoding";
+  
+  import {
+    KEY_BYTES,
+    AES_ALGORITHM,
+    CRYPTO_VERSION,
+  } from "./constants";
+  
+  import type {
+    VaultConfig,
+    VaultSetupResult,
+  } from "./types";
+  
+  const passwordContext = (uid: string) =>
+    JSON.stringify(["securevault", 1, "password-wrap", uid]);
+  
+  const recoveryContext = (uid: string) =>
+    JSON.stringify(["securevault", 1, "recovery-wrap", uid]);
+  
+  const importRecoveryKey = async (
+    bytes: Uint8Array<ArrayBuffer>
+  ): Promise<CryptoKey> => {
+    if (bytes.byteLength !== KEY_BYTES) {
+      throw new Error("Invalid recovery key");
+    }
+  
+    return crypto.subtle.importKey(
+      "raw",
+      bytes,
+      { name: AES_ALGORITHM },
+      false,
+      ["wrapKey", "unwrapKey"]
+    );
+  };
+  
+  // Create a new vault.
+  export const createVault = async (
+    masterPassword: string,
+    uid: string
+  ): Promise<VaultSetupResult> => {
+    if (masterPassword.length < 16) {
+      throw new Error(
+        "Master password must contain at least 16 characters"
+      );
+    }
+  
+    const kdf = createKdfConfig();
+  
+    const kek = await deriveKeyFromPassword(
+      masterPassword,
+      kdf
+    );
+  
+    const temporaryVaultKey = await generateVaultKey();
+  
+    const wrappedVaultKey = await wrapKey(
+      temporaryVaultKey,
+      kek,
+      passwordContext(uid)
+    );
+  
+    const recoveryBytes = randomBytes(KEY_BYTES);
+  
+    try {
+      const recoveryCryptoKey = await importRecoveryKey(
+        recoveryBytes
+      );
+  
+      const recoveryWrappedVaultKey = await wrapKey(
+        temporaryVaultKey,
+        recoveryCryptoKey,
+        recoveryContext(uid)
+      );
+  
+      const config: VaultConfig = {
+        version: CRYPTO_VERSION,
+        kdf,
+        wrappedVaultKey,
+        recoveryWrappedVaultKey,
+      };
+  
+      // Use a non-extractable vault key while unlocked.
+      const vaultKey = await unwrapKey(
+        wrappedVaultKey,
+        kek,
+        passwordContext(uid),
+        ["wrapKey", "unwrapKey"]
+      );
+  
+      return {
+        vaultKey,
+        config,
+        recoveryKey: bytesToBase64(recoveryBytes),
+      };
+    } finally {
+      recoveryBytes.fill(0);
+    }
+  };
+  
+  // Unlock an existing vault.
+  export const unlockVault = async (
+    masterPassword: string,
+    config: VaultConfig,
+    uid: string
+  ): Promise<CryptoKey> => {
+    if (config.version !== CRYPTO_VERSION) {
+      throw new Error("Unsupported vault version");
+    }
+  
+    const kek = await deriveKeyFromPassword(
+      masterPassword,
+      config.kdf
+    );
+  
+    return unwrapKey(
+      config.wrappedVaultKey,
+      kek,
+      passwordContext(uid),
+      ["wrapKey", "unwrapKey"]
+    );
+  };
+  
+  // Recover access using the recovery key.
+  export const unlockWithRecoveryKey = async (
+    recoveryKey: string,
+    config: VaultConfig,
+    uid: string
+  ): Promise<CryptoKey> => {
+    if (config.version !== CRYPTO_VERSION) {
+      throw new Error("Unsupported vault version");
+    }
+  
+    const recoveryBytes = base64ToBytes(
+      recoveryKey.trim()
+    );
+  
+    try {
+      const key = await importRecoveryKey(
+        recoveryBytes
+      );
+  
+      return await unwrapKey(
+        config.recoveryWrappedVaultKey,
+        key,
+        recoveryContext(uid),
+        ["wrapKey", "unwrapKey"]
+      );
+    } finally {
+      recoveryBytes.fill(0);
+    }
+  };

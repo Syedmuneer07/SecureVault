@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { apiRequest } from "../lib/firebase/api";
+import { apiRequest } from "../lib/api";
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
@@ -46,7 +46,10 @@ const Dashboard = () => {
 
       {apiResponse && <pre>{apiResponse}</pre>}
 
-      <button onClick={handleLogout}>Logout</button>
+
+      <button onClick={handleLogout}>
+        Logout
+      </button>
     </div>
   );
 };

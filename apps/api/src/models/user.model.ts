@@ -1,6 +1,8 @@
 import mongoose, { Schema } from "mongoose";
 import type { InferSchemaType } from "mongoose";
 
+import { vaultConfigSchema } from "./vaultConfig.schema.js";
+
 const userSchema = new Schema(
   {
     firebaseUid: {
@@ -47,6 +49,18 @@ const userSchema = new Schema(
     vaultInitialized: {
       type: Boolean,
       default: false,
+    },
+
+    // Encrypted vault configuration
+    vaultConfig: {
+      type: vaultConfigSchema,
+      default: undefined,
+      select: false,
+    },
+
+    vaultInitializedAt: {
+      type: Date,
+      default: null,
     },
 
     lastLoginAt: {

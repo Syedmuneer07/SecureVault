@@ -4,6 +4,14 @@ declare global {
   namespace Express {
     interface Request {
       user?: DecodedIdToken;
+
+      appUser?: {
+        id: string;
+        firebaseUid: string;
+        role: "user" | "admin";
+        status: "active" | "suspended";
+        vaultInitialized: boolean;
+      };
     }
   }
 }
