@@ -22,32 +22,44 @@ export interface VaultInitializeResponse {
   vaultInitializedAt: string;
 }
 
-export const fetchVaultStatus =
-  async (): Promise<VaultStatusResponse> => {
-    return apiRequest("/vault/status", {
-      cache: "no-store",
-    });
-  };
-
-export const saveVaultConfig = async (
-  config: VaultConfig
-): Promise<VaultInitializeResponse> => {
-  return apiRequest("/vault/config", {
-    method: "POST",
-
-    headers: {
-      "Content-Type": "application/json",
+export const fetchVaultStatus = async (
+  uid?: string,
+  signal?: AbortSignal
+): Promise<VaultStatusResponse> => {
+  return apiRequest(
+    "/vault/status",
+    {
+      signal,
     },
-
-    body: JSON.stringify(config),
-
-    cache: "no-store",
-  });
+    uid
+  );
 };
 
-export const fetchVaultConfig =
-  async (): Promise<VaultConfigResponse> => {
-    return apiRequest("/vault/config", {
-      cache: "no-store",
-    });
-  };
+export const saveVaultConfig = async (
+  config: VaultConfig,
+  uid?: string
+): Promise<VaultInitializeResponse> => {
+  return apiRequest(
+    "/vault/config",
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify(config),
+    },
+    uid
+  );
+};
+
+export const fetchVaultConfig = async (
+  uid?: string
+): Promise<VaultConfigResponse> => {
+  return apiRequest(
+    "/vault/config",
+    {},
+    uid
+  );
+};

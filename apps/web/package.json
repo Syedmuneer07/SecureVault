@@ -8,10 +8,15 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:crypto": "vitest run src/lib/crypto/crypto.test.ts"
+    "test:crypto": "vitest run src/lib/crypto/crypto.test.ts",
+    "test:password": "vitest run src/lib/passwordStrength.test.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.106.1",
+    "@zxcvbn-ts/core": "3.0.4",
+    "@zxcvbn-ts/language-common": "3.0.4",
+    "@zxcvbn-ts/language-en": "3.0.2",
     "firebase": "^13.4.0",
     "hash-wasm": "^4.13.0",
     "lucide-react": "^1.80.0",
