@@ -20,7 +20,6 @@ export const initializeVault = async (
       // Prevent overwriting an existing configuration.
       vaultConfig: { $exists: false },
     },
-
     {
       $set: {
         vaultConfig: config,
@@ -28,15 +27,12 @@ export const initializeVault = async (
         vaultInitializedAt: new Date(),
       },
     },
-
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
       upsert: false,
     }
-  ).select(
-    "_id vaultInitialized vaultInitializedAt"
-  );
+  ).select("_id vaultInitialized vaultInitializedAt");
 };
 
 // Retrieve the encrypted vault configuration.
@@ -64,8 +60,6 @@ export const getVaultStatus = async (
     firebaseUid,
     status: "active",
   })
-    .select(
-      "vaultInitialized vaultInitializedAt"
-    )
+    .select("vaultInitialized vaultInitializedAt")
     .lean();
 };

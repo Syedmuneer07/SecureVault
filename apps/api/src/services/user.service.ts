@@ -27,18 +27,21 @@ export const syncUser = async (
       update,
       {
         upsert: true,
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         setDefaultsOnInsert: true,
       }
     );
   } catch (error) {
-    // Handle concurrent requests creating the same user
+    // Handle concurrent requests creating the same user.
     if ((error as { code?: number }).code === 11000) {
       return await User.findOneAndUpdate(
         { firebaseUid: firebaseUser.uid },
         { $set: update.$set },
-        { new: true, runValidators: true }
+        {
+          returnDocument: "after",
+          runValidators: true,
+        }
       );
     }
 

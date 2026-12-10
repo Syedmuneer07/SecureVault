@@ -51,7 +51,8 @@ import {
   // Create a new vault.
   export const createVault = async (
     masterPassword: string,
-    uid: string
+    uid: string,
+    signal?: AbortSignal
   ): Promise<VaultSetupResult> => {
     if (masterPassword.length < 16) {
       throw new Error(
@@ -63,8 +64,11 @@ import {
   
     const kek = await deriveKeyFromPassword(
       masterPassword,
-      kdf
+      kdf,
+      signal
     );
+    
+    signal?.throwIfAborted();
   
     const temporaryVaultKey = await generateVaultKey();
   
@@ -116,34 +120,51 @@ import {
   export const unlockVault = async (
     masterPassword: string,
     config: VaultConfig,
-    uid: string
+    uid: string,
+    signal?: AbortSignal
   ): Promise<CryptoKey> => {
     if (config.version !== CRYPTO_VERSION) {
-      throw new Error("Unsupported vault version");
+      throw new Error(
+        "Unsupported vault version"
+      );
     }
+  
+    signal?.throwIfAborted();
   
     const kek = await deriveKeyFromPassword(
       masterPassword,
-      config.kdf
+      config.kdf,
+      signal
     );
   
-    return unwrapKey(
+    signal?.throwIfAborted();
+  
+    const vaultKey = await unwrapKey(
       config.wrappedVaultKey,
       kek,
       passwordContext(uid),
       ["wrapKey", "unwrapKey"]
     );
+  
+    signal?.throwIfAborted();
+  
+    return vaultKey;
   };
   
   // Recover access using the recovery key.
   export const unlockWithRecoveryKey = async (
     recoveryKey: string,
     config: VaultConfig,
-    uid: string
+    uid: string,
+    signal?: AbortSignal
   ): Promise<CryptoKey> => {
     if (config.version !== CRYPTO_VERSION) {
-      throw new Error("Unsupported vault version");
+      throw new Error(
+        "Unsupported vault version"
+      );
     }
+  
+    signal?.throwIfAborted();
   
     const recoveryBytes = base64ToBytes(
       recoveryKey.trim()
@@ -154,12 +175,18 @@ import {
         recoveryBytes
       );
   
-      return await unwrapKey(
+      signal?.throwIfAborted();
+  
+      const vaultKey = await unwrapKey(
         config.recoveryWrappedVaultKey,
         key,
         recoveryContext(uid),
         ["wrapKey", "unwrapKey"]
       );
+  
+      signal?.throwIfAborted();
+  
+      return vaultKey;
     } finally {
       recoveryBytes.fill(0);
     }

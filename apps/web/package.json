@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test:crypto": "vitest run src/lib/crypto/crypto.test.ts",
     "test:password": "vitest run src/lib/passwordStrength.test.ts",
+    "test:kdf": "vitest run src/lib/crypto/keyDerivationCore.test.ts",
     "test": "vitest run"
   },
   "dependencies": {
