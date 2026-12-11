@@ -1,11 +1,11 @@
 import {
-    createContext,
-    useContext,
-    useState,
-    useRef,
-    useEffect,
-    useCallback,
-    useMemo,
+  createContext,
+  useContext,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useMemo,
 } from "react";
 
 import type { ReactNode } from "react";
@@ -17,640 +17,628 @@ import { useAuth } from "./AuthContext";
 import { auth } from "../lib/firebase/auth";
 
 import {
-    unlockVault as decryptVaultKey,
-    unlockWithRecoveryKey,
+  unlockVault as decryptVaultKey,
+  unlockWithRecoveryKey,
 } from "../lib/crypto/vaultCrypto";
 
-import {
-    fetchVaultConfig,
-} from "../services/vault.service";
+import { fetchVaultConfig } from "../services/vault.service";
+
+import { VAULT_SECURITY_CONFIG } from "../config/vault.config";
 
 import {
-    VAULT_SECURITY_CONFIG,
-} from "../config/vault.config";
+  createVaultSession,
+  invalidateVaultSession,
+  createVaultSessionLease,
+  VaultSessionExpiredError,
+} from "../lib/security/vaultSession";
+
+import type {
+  VaultSession,
+  VaultSessionLease,
+} from "../lib/security/vaultSession";
 
 export type LockReason =
-    | "initial"
-    | "manual"
-    | "inactivity"
-    | "session-expired"
-    | "tab-hidden"
-    | "account-changed"
-    | "logout"
-    | "remote-lock";
+  | "initial"
+  | "manual"
+  | "inactivity"
+  | "session-expired"
+  | "tab-hidden"
+  | "account-changed"
+  | "logout"
+  | "remote-lock";
 
 interface VaultContextType {
-    isUnlocked: boolean;
+  isUnlocked: boolean;
 
-    isUnlocking: boolean;
+  isUnlocking: boolean;
 
-    lockReason: LockReason;
+  lockReason: LockReason;
 
-    retryAt: number;
+  retryAt: number;
 
-    unlock: (masterPassword: string) => Promise<void>;
+  unlock: (masterPassword: string) => Promise<void>;
 
-    unlockWithRecovery: (
-        recoveryKey: string
-    ) => Promise<void>;
+  unlockWithRecovery: (recoveryKey: string) => Promise<void>;
 
-    lock: () => void;
+  lock: () => void;
 
-    getVaultKey: () => CryptoKey;
+  getVaultKey: () => CryptoKey;
 
-    registerActivity: () => void;
+  acquireSessionLease: () => VaultSessionLease;
 
-    logout: () => Promise<void>;
+  registerActivity: () => void;
+
+  logout: () => Promise<void>;
 }
 
 interface VaultProviderProps {
-    children: ReactNode;
+  children: ReactNode;
 }
 
-interface VaultSession {
-    uid: string;
-    unlockedAt: number;
-    lastActivityAt: number;
-}
+// interface VaultSession {
+//     uid: string;
+//     unlockedAt: number;
+//     lastActivityAt: number;
+// }
 
 type UnlockMethod = "password" | "recovery";
 
-const VaultContext =
-    createContext<VaultContextType | undefined>(
-        undefined
-    );
+const VaultContext = createContext<VaultContextType | undefined>(undefined);
 
-const VaultSessionProvider = ({
-    children,
-}: VaultProviderProps) => {
-    const { user, logout: authLogout } = useAuth();
+const VaultSessionProvider = ({ children }: VaultProviderProps) => {
+  const { user, logout: authLogout } = useAuth();
 
-    const uid = user?.uid;
+  const uid = user?.uid;
 
-    // The actual key is never persisted.
-    const vaultKeyRef = useRef<CryptoKey | null>(
-        null
-    );
+  // The actual key is never persisted.
+  const vaultKeyRef = useRef<CryptoKey | null>(null);
 
-    const sessionRef = useRef<VaultSession | null>(
-        null
-    );
+  const sessionRef = useRef<VaultSession | null>(null);
 
-    // Invalidates asynchronous operations
-    // that started before a lock or logout.
-    const generationRef = useRef(0);
+  // Invalidates asynchronous operations
+  // that started before a lock or logout.
+  const generationRef = useRef(0);
 
-    const operationRef = useRef(false);
+  const operationRef = useRef(false);
 
-    const mountedRef = useRef(false);
+  const mountedRef = useRef(false);
 
-    const retryAtRef = useRef(0);
+  const retryAtRef = useRef(0);
 
-    const unlockControllerRef =
-        useRef<AbortController | null>(null);
+  const unlockControllerRef = useRef<AbortController | null>(null);
 
-    const channelRef =
-        useRef<BroadcastChannel | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
 
-    const [isUnlocked, setIsUnlocked] =
-        useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(false);
 
-    const [isUnlocking, setIsUnlocking] =
-        useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
 
-    const [lockReason, setLockReason] =
-        useState<LockReason>("initial");
+  const [lockReason, setLockReason] = useState<LockReason>("initial");
 
-    const [retryAt, setRetryAt] =
-        useState(0);
+  const [retryAt, setRetryAt] = useState(0);
 
-    // Internal lock implementation.
-    const lockInternal = useCallback(
-        (
-            reason: LockReason,
-            broadcast = false
-        ) => {
-            generationRef.current += 1;
+  // Internal lock implementation.
+  const lockInternal = useCallback(
+    (reason: LockReason, broadcast = false) => {
+      // Invalidate previous async operations.
+      generationRef.current += 1;
 
-            unlockControllerRef.current?.abort();
+      // Capture the old session before clearing it.
+      const previousSession = sessionRef.current;
 
-            unlockControllerRef.current = null;
+      const previousUnlockController = unlockControllerRef.current;
 
-            vaultKeyRef.current = null;
+      // Remove active session references first.
+      vaultKeyRef.current = null;
 
-            sessionRef.current = null;
+      sessionRef.current = null;
 
-            setIsUnlocked(false);
+      unlockControllerRef.current = null;
 
-            setLockReason(reason);
+      // Notify all operations using the old session.
+      invalidateVaultSession(previousSession);
 
-            if (broadcast && uid) {
-                try {
-                    channelRef.current?.postMessage({
-                        type: "LOCK_VAULT",
-                        uid,
-                    });
-                } catch {
-                    // Local locking still succeeds
-                    // if broadcasting is unavailable.
-                }
-            }
-        },
-        [uid]
-    );
+      // Cancel an ongoing unlock operation.
+      previousUnlockController?.abort();
 
-    // Manual locking.
-    const lock = useCallback(() => {
-        lockInternal("manual", true);
-    }, [lockInternal]);
+      if (mountedRef.current) {
+        setIsUnlocked(false);
 
-    // Check whether the current session expired.
-    const checkSession = useCallback(() => {
-        const session = sessionRef.current;
+        setLockReason(reason);
+      }
 
-        if (!session || !vaultKeyRef.current) {
-            return false;
+      // Synchronize manual lock and logout across tabs.
+      if (broadcast && uid) {
+        try {
+          channelRef.current?.postMessage({
+            type: "LOCK_VAULT",
+            uid,
+          });
+        } catch {
+          // Local locking still succeeds.
+        }
+      }
+    },
+    [uid],
+  );
+
+  // Manual locking.
+  const lock = useCallback(() => {
+    lockInternal("manual", true);
+  }, [lockInternal]);
+
+  // Check whether the current session expired.
+  const checkSession = useCallback(() => {
+    const session = sessionRef.current;
+
+    if (!mountedRef.current || !session || !vaultKeyRef.current) {
+      return false;
+    }
+
+    // Reject sessions that have already been invalidated.
+    if (
+      session.controller.signal.aborted ||
+      session.generation !== generationRef.current
+    ) {
+      lockInternal("session-expired");
+
+      return false;
+    }
+
+    // Verify account ownership.
+    if (!uid || session.uid !== uid || auth.currentUser?.uid !== uid) {
+      lockInternal("account-changed");
+
+      return false;
+    }
+
+    // Enforce visibility policy.
+    if (
+      VAULT_SECURITY_CONFIG.LOCK_ON_TAB_HIDDEN &&
+      document.visibilityState !== "visible"
+    ) {
+      lockInternal("tab-hidden");
+
+      return false;
+    }
+
+    const now = performance.now();
+
+    const sessionDuration = now - session.unlockedAt;
+
+    const inactivityDuration = now - session.lastActivityAt;
+
+    // Maximum unlocked session duration.
+    if (sessionDuration >= VAULT_SECURITY_CONFIG.MAX_SESSION_DURATION_MS) {
+      lockInternal("session-expired");
+
+      return false;
+    }
+
+    // Maximum inactivity duration.
+    if (inactivityDuration >= VAULT_SECURITY_CONFIG.INACTIVITY_TIMEOUT_MS) {
+      lockInternal("inactivity");
+
+      return false;
+    }
+
+    return true;
+  }, [uid, lockInternal]);
+
+  // Called only after genuine user activity.
+  const registerActivity = useCallback(() => {
+    if (!checkSession()) {
+      return;
+    }
+
+    if (sessionRef.current) {
+      sessionRef.current.lastActivityAt = performance.now();
+    }
+  }, [checkSession]);
+
+  // Retrieve the active key.
+  // Always validate the session first.
+  const getVaultKey = useCallback(() => {
+    if (!checkSession() || !vaultKeyRef.current) {
+      throw new Error("Vault is locked.");
+    }
+
+    return vaultKeyRef.current;
+  }, [checkSession]);
+  const acquireSessionLease = useCallback((): VaultSessionLease => {
+    if (!checkSession()) {
+      throw new VaultSessionExpiredError(
+        "Unlock your vault before continuing.",
+      );
+    }
+
+    const session = sessionRef.current;
+
+    if (!session || !vaultKeyRef.current) {
+      throw new VaultSessionExpiredError();
+    }
+
+    const expectedSessionId = session.id;
+
+    const expectedGeneration = session.generation;
+
+    const expectedUid = session.uid;
+
+    // Capture the authenticated Firebase user instance.
+    const expectedAuthUser = auth.currentUser;
+
+    return createVaultSessionLease({
+      session,
+
+      validateSession: () => {
+        if (!mountedRef.current) {
+          return false;
+        }
+
+        const currentSession = sessionRef.current;
+
+        if (!currentSession) {
+          return false;
         }
 
         if (
-            !uid ||
-            session.uid !== uid ||
-            auth.currentUser?.uid !== uid
+          currentSession.id !== expectedSessionId ||
+          currentSession.uid !== expectedUid ||
+          currentSession.generation !== expectedGeneration ||
+          generationRef.current !== expectedGeneration ||
+          auth.currentUser !== expectedAuthUser ||
+          auth.currentUser?.uid !== expectedUid
         ) {
-            lockInternal("account-changed");
-            return false;
+          return false;
         }
 
+        return checkSession();
+      },
+
+      resolveKey: () => vaultKeyRef.current,
+    });
+  }, [checkSession]);
+
+  // Shared password/recovery unlock logic.
+  const performUnlock = useCallback(
+    async (credential: string, method: UnlockMethod): Promise<void> => {
+      if (!uid || auth.currentUser?.uid !== uid) {
+        throw new Error("Authentication required.");
+      }
+
+      if (operationRef.current) {
+        throw new Error("An unlock operation is already running.");
+      }
+
+      if (Date.now() < retryAtRef.current) {
+        throw new Error("Please wait before trying again.");
+      }
+
+      if (vaultKeyRef.current) {
+        throw new Error("Lock the vault before unlocking again.");
+      }
+
+      if (!credential) {
+        throw new Error("Enter your vault credential.");
+      }
+
+      if (document.visibilityState !== "visible") {
+        throw new Error("Return to the active browser tab.");
+      }
+
+      operationRef.current = true;
+
+      const controller = new AbortController();
+
+      unlockControllerRef.current = controller;
+
+      setIsUnlocking(true);
+
+      const operationGeneration = ++generationRef.current;
+
+      const isCurrentOperation = () =>
+        mountedRef.current &&
+        !controller.signal.aborted &&
+        generationRef.current === operationGeneration &&
+        auth.currentUser?.uid === uid;
+
+      try {
+        // Fetch only the encrypted configuration.
+        const response = await fetchVaultConfig(uid, controller.signal);
+
+        if (!isCurrentOperation()) {
+          throw new Error("Unlock cancelled.");
+        }
+
+        // Decrypt the vault key locally.
+        const key =
+          method === "password"
+            ? await decryptVaultKey(
+                credential,
+                response.config,
+                uid,
+                controller.signal,
+              )
+            : await unlockWithRecoveryKey(
+                credential,
+                response.config,
+                uid,
+                controller.signal,
+              );
+
+        // Prevent an old async operation
+        // from restoring a locked vault.
+        if (!isCurrentOperation() || document.visibilityState !== "visible") {
+          throw new Error("Unlock cancelled.");
+        }
+
+        // Defensive validation.
         if (
-            VAULT_SECURITY_CONFIG.LOCK_ON_TAB_HIDDEN &&
-            document.visibilityState !== "visible"
+          key.extractable ||
+          key.type !== "secret" ||
+          key.algorithm.name !== "AES-GCM" ||
+          (key.algorithm as AesKeyAlgorithm).length !== 256 ||
+          !key.usages.includes("wrapKey") ||
+          !key.usages.includes("unwrapKey")
         ) {
-            lockInternal("tab-hidden");
-            return false;
+          throw new Error("Invalid vault encryption key.");
         }
 
-        const now = performance.now();
+        // Create a unique session for this successful unlock.
+        const newSession = createVaultSession(uid, operationGeneration);
 
-        const sessionDuration =
-            now - session.unlockedAt;
+        // Store the active encryption key.
+        vaultKeyRef.current = key;
 
-        const inactivityDuration =
-            now - session.lastActivityAt;
+        // Store the new session.
+        sessionRef.current = newSession;
 
-        if (
-            sessionDuration >=
-            VAULT_SECURITY_CONFIG.MAX_SESSION_DURATION_MS
-        ) {
-            lockInternal("session-expired");
-            return false;
+        retryAtRef.current = 0;
+
+        setRetryAt(0);
+
+        setIsUnlocked(true);
+      } catch {
+        if (!isCurrentOperation()) {
+          throw new Error("Unlock cancelled.");
         }
 
-        if (
-            inactivityDuration >=
-            VAULT_SECURITY_CONFIG.INACTIVITY_TIMEOUT_MS
-        ) {
-            lockInternal("inactivity");
-            return false;
-        }
+        const failedSession = sessionRef.current;
 
-        return true;
-    }, [uid, lockInternal]);
+        vaultKeyRef.current = null;
 
-    // Called only after genuine user activity.
-    const registerActivity = useCallback(() => {
-        if (!checkSession()) {
-            return;
-        }
+        sessionRef.current = null;
 
-        if (sessionRef.current) {
-            sessionRef.current.lastActivityAt =
-                performance.now();
-        }
-    }, [checkSession]);
+        invalidateVaultSession(failedSession);
 
-    // Retrieve the active key.
-    // Always validate the session first.
-    const getVaultKey = useCallback(() => {
-        if (!checkSession() || !vaultKeyRef.current) {
-            throw new Error("Vault is locked.");
-        }
+        setIsUnlocked(false);
 
-        return vaultKeyRef.current;
-    }, [checkSession]);
+        const nextAttempt =
+          Date.now() + VAULT_SECURITY_CONFIG.FAILED_UNLOCK_DELAY_MS;
 
-    // Shared password/recovery unlock logic.
-    const performUnlock = useCallback(
-        async (
-            credential: string,
-            method: UnlockMethod
-        ): Promise<void> => {
-            if (!uid || auth.currentUser?.uid !== uid) {
-                throw new Error("Authentication required.");
-            }
+        retryAtRef.current = nextAttempt;
 
-            if (operationRef.current) {
-                throw new Error(
-                    "An unlock operation is already running."
-                );
-            }
+        setRetryAt(nextAttempt);
 
-            if (Date.now() < retryAtRef.current) {
-                throw new Error(
-                    "Please wait before trying again."
-                );
-            }
-
-            if (vaultKeyRef.current) {
-                throw new Error(
-                    "Lock the vault before unlocking again."
-                );
-            }
-
-            if (!credential) {
-                throw new Error(
-                    "Enter your vault credential."
-                );
-            }
-
-            if (
-                document.visibilityState !== "visible"
-            ) {
-                throw new Error(
-                    "Return to the active browser tab."
-                );
-            }
-
-            operationRef.current = true;
-
-            const controller = new AbortController();
-
-            unlockControllerRef.current = controller;
-
-            setIsUnlocking(true);
-
-            const operationGeneration =
-                ++generationRef.current;
-
-                const isCurrentOperation = () =>
-                    mountedRef.current &&
-                    !controller.signal.aborted &&
-                    generationRef.current === operationGeneration &&
-                    auth.currentUser?.uid === uid;
-
-            try {
-                // Fetch only the encrypted configuration.
-                const response = await fetchVaultConfig(
-                    uid,
-                    controller.signal
-                );
-
-                if (!isCurrentOperation()) {
-                    throw new Error("Unlock cancelled.");
-                }
-
-                // Decrypt the vault key locally.
-                const key =
-                    method === "password"
-                        ? await decryptVaultKey(
-                            credential,
-                            response.config,
-                            uid,
-                            controller.signal
-                        )
-                        : await unlockWithRecoveryKey(
-                            credential,
-                            response.config,
-                            uid,
-                            controller.signal
-                        );
-
-                // Prevent an old async operation
-                // from restoring a locked vault.
-                if (
-                    !isCurrentOperation() ||
-                    document.visibilityState !== "visible"
-                ) {
-                    throw new Error("Unlock cancelled.");
-                }
-
-                // Defensive validation.
-                if (
-                    key.extractable ||
-                    key.type !== "secret" ||
-                    key.algorithm.name !== "AES-GCM" ||
-                    (key.algorithm as AesKeyAlgorithm).length !== 256 ||
-                    !key.usages.includes("wrapKey") ||
-                    !key.usages.includes("unwrapKey")
-                ) {
-                    throw new Error(
-                        "Invalid vault encryption key."
-                    );
-                }
-
-                const now = performance.now();
-
-                vaultKeyRef.current = key;
-
-                sessionRef.current = {
-                    uid,
-                    unlockedAt: now,
-                    lastActivityAt: now,
-                };
-
-                retryAtRef.current = 0;
-
-                setRetryAt(0);
-
-                setIsUnlocked(true);
-            } catch {
-                if (!isCurrentOperation()) {
-                    throw new Error("Unlock cancelled.");
-                }
-
-                vaultKeyRef.current = null;
-
-                sessionRef.current = null;
-
-                setIsUnlocked(false);
-
-                const nextAttempt =
-                    Date.now() +
-                    VAULT_SECURITY_CONFIG.FAILED_UNLOCK_DELAY_MS;
-
-                retryAtRef.current = nextAttempt;
-
-                setRetryAt(nextAttempt);
-
-                throw new Error(
-                    method === "password"
-                        ? "Unable to unlock vault. Check your master password or connection."
-                        : "Unable to unlock vault. Check your recovery key or connection."
-                );
-            } finally {
-                if (
-                    unlockControllerRef.current === controller
-                ) {
-                    unlockControllerRef.current = null;
-                }
-
-                operationRef.current = false;
-
-                if (mountedRef.current) {
-                    setIsUnlocking(false);
-                }
-            }
-        },
-        [uid]
-    );
-
-    const unlock = useCallback(
-        (masterPassword: string) =>
-            performUnlock(masterPassword, "password"),
-        [performUnlock]
-    );
-
-    const unlockWithRecovery = useCallback(
-        (recoveryKey: string) =>
-            performUnlock(
-                recoveryKey.trim(),
-                "recovery"
-            ),
-        [performUnlock]
-    );
-
-    // Always lock before signing out.
-    const logout = useCallback(async () => {
-        lockInternal("logout", true);
-
-        await authLogout();
-    }, [authLogout, lockInternal]);
-
-    // Provider lifecycle and Firebase account changes.
-    useEffect(() => {
-        mountedRef.current = true;
-
-        const unsubscribe = onAuthStateChanged(
-            auth,
-            (currentUser) => {
-                if (currentUser?.uid !== uid) {
-                    lockInternal("account-changed");
-                }
-            }
+        throw new Error(
+          method === "password"
+            ? "Unable to unlock vault. Check your master password or connection."
+            : "Unable to unlock vault. Check your recovery key or connection.",
         );
-
-        return () => {
-            mountedRef.current = false;
-          
-            generationRef.current += 1;
-          
-            unlockControllerRef.current?.abort();
-          
-            unlockControllerRef.current = null;
-          
-            vaultKeyRef.current = null;
-          
-            sessionRef.current = null;
-          
-            unsubscribe();
-          };
-    }, [uid, lockInternal]);
-
-    // Automatic inactivity and maximum session locking.
-    useEffect(() => {
-        if (!isUnlocked) {
-            return;
+      } finally {
+        if (unlockControllerRef.current === controller) {
+          unlockControllerRef.current = null;
         }
 
-        const timer = window.setInterval(
-            checkSession,
-            VAULT_SECURITY_CONFIG.SESSION_CHECK_INTERVAL_MS
-        );
+        operationRef.current = false;
 
-        const handleActivity = (event: Event) => {
-            if (
-                event.isTrusted &&
-                document.visibilityState === "visible"
-            ) {
-                registerActivity();
+        if (mountedRef.current) {
+          setIsUnlocking(false);
+        }
+      }
+    },
+    [uid],
+  );
+
+  const unlock = useCallback(
+    (masterPassword: string) => performUnlock(masterPassword, "password"),
+    [performUnlock],
+  );
+
+  const unlockWithRecovery = useCallback(
+    (recoveryKey: string) => performUnlock(recoveryKey.trim(), "recovery"),
+    [performUnlock],
+  );
+
+  // Always lock before signing out.
+  const logout = useCallback(async () => {
+    lockInternal("logout", true);
+
+    await authLogout();
+  }, [authLogout, lockInternal]);
+
+  // Provider lifecycle and Firebase account changes.
+  useEffect(() => {
+    mountedRef.current = true;
+
+    const unsubscribe = onAuthStateChanged(
+        auth,
+        (currentUser) => {
+            if (currentUser?.uid !== uid) {
+                lockInternal("account-changed");
             }
-        };
+        }
+    );
 
-        const events = [
-            "pointerdown",
-            "keydown",
-            "wheel",
-            "touchstart",
-        ] as const;
+    return () => {
+        mountedRef.current = false;
 
-        events.forEach((eventName) => {
-            window.addEventListener(
-                eventName,
-                handleActivity,
-                { passive: true }
-            );
-        });
+        generationRef.current += 1;
 
-        window.addEventListener(
-            "focus",
-            checkSession
-        );
+        const previousSession =
+            sessionRef.current;
 
-        return () => {
-            window.clearInterval(timer);
+        const previousUnlockController =
+            unlockControllerRef.current;
 
-            events.forEach((eventName) => {
-                window.removeEventListener(
-                    eventName,
-                    handleActivity
-                );
-            });
+        vaultKeyRef.current = null;
 
-            window.removeEventListener(
-                "focus",
-                checkSession
-            );
-        };
-    }, [
+        sessionRef.current = null;
+
+        unlockControllerRef.current = null;
+
+        invalidateVaultSession(previousSession);
+
+        previousUnlockController?.abort();
+
+        unsubscribe();
+    };
+}, [uid, lockInternal]);
+
+  // Automatic inactivity and maximum session locking.
+  useEffect(() => {
+    if (!isUnlocked) {
+      return;
+    }
+
+    const timer = window.setInterval(
+      checkSession,
+      VAULT_SECURITY_CONFIG.SESSION_CHECK_INTERVAL_MS,
+    );
+
+    const handleActivity = (event: Event) => {
+      if (event.isTrusted && document.visibilityState === "visible") {
+        registerActivity();
+      }
+    };
+
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+
+    events.forEach((eventName) => {
+      window.addEventListener(eventName, handleActivity, { passive: true });
+    });
+
+    window.addEventListener("focus", checkSession);
+
+    return () => {
+      window.clearInterval(timer);
+
+      events.forEach((eventName) => {
+        window.removeEventListener(eventName, handleActivity);
+      });
+
+      window.removeEventListener("focus", checkSession);
+    };
+  }, [isUnlocked, checkSession, registerActivity]);
+
+  // Lock when the tab is hidden.
+  // Also invalidate an in-progress unlock.
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (
+        VAULT_SECURITY_CONFIG.LOCK_ON_TAB_HIDDEN &&
+        document.visibilityState !== "visible"
+      ) {
+        if (vaultKeyRef.current || operationRef.current) {
+          lockInternal("tab-hidden");
+        }
+      } else {
+        checkSession();
+      }
+    };
+
+    const handlePageHide = () => {
+      lockInternal("tab-hidden");
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+
+      window.removeEventListener("pagehide", handlePageHide);
+    };
+  }, [checkSession, lockInternal]);
+
+  // Cross-tab manual lock and logout synchronization.
+  useEffect(() => {
+    if (!uid || typeof BroadcastChannel === "undefined") {
+      return;
+    }
+
+    const channel = new BroadcastChannel(
+      VAULT_SECURITY_CONFIG.BROADCAST_CHANNEL_NAME,
+    );
+
+    channelRef.current = channel;
+
+    channel.onmessage = (event) => {
+      if (event.data?.type === "LOCK_VAULT" && event.data?.uid === uid) {
+        lockInternal("remote-lock");
+      }
+    };
+
+    return () => {
+      channel.close();
+
+      channelRef.current = null;
+    };
+  }, [uid, lockInternal]);
+
+ const value = useMemo<VaultContextType>(
+    () => ({
         isUnlocked,
-        checkSession,
+        isUnlocking,
+        lockReason,
+        retryAt,
+        unlock,
+        unlockWithRecovery,
+        lock,
+        getVaultKey,
+        acquireSessionLease,
         registerActivity,
-    ]);
+        logout,
+    }),
+    [
+        isUnlocked,
+        isUnlocking,
+        lockReason,
+        retryAt,
+        unlock,
+        unlockWithRecovery,
+        lock,
+        getVaultKey,
+        acquireSessionLease,
+        registerActivity,
+        logout,
+    ]
+);
 
-    // Lock when the tab is hidden.
-    // Also invalidate an in-progress unlock.
-    useEffect(() => {
-        const handleVisibilityChange = () => {
-            if (
-                VAULT_SECURITY_CONFIG.LOCK_ON_TAB_HIDDEN &&
-                document.visibilityState !== "visible"
-            ) {
-                if (
-                    vaultKeyRef.current ||
-                    operationRef.current
-                ) {
-                    lockInternal("tab-hidden");
-                }
-            } else {
-                checkSession();
-            }
-        };
-
-        const handlePageHide = () => {
-            lockInternal("tab-hidden");
-        };
-
-        document.addEventListener(
-            "visibilitychange",
-            handleVisibilityChange
-        );
-
-        window.addEventListener(
-            "pagehide",
-            handlePageHide
-        );
-
-        return () => {
-            document.removeEventListener(
-                "visibilitychange",
-                handleVisibilityChange
-            );
-
-            window.removeEventListener(
-                "pagehide",
-                handlePageHide
-            );
-        };
-    }, [checkSession, lockInternal]);
-
-    // Cross-tab manual lock and logout synchronization.
-    useEffect(() => {
-        if (
-            !uid ||
-            typeof BroadcastChannel === "undefined"
-        ) {
-            return;
-        }
-
-        const channel = new BroadcastChannel(
-            VAULT_SECURITY_CONFIG.BROADCAST_CHANNEL_NAME
-        );
-
-        channelRef.current = channel;
-
-        channel.onmessage = (event) => {
-            if (
-                event.data?.type === "LOCK_VAULT" &&
-                event.data?.uid === uid
-            ) {
-                lockInternal("remote-lock");
-            }
-        };
-
-        return () => {
-            channel.close();
-
-            channelRef.current = null;
-        };
-    }, [uid, lockInternal]);
-
-    const value = useMemo<VaultContextType>(
-        () => ({
-            isUnlocked,
-            isUnlocking,
-            lockReason,
-            retryAt,
-            unlock,
-            unlockWithRecovery,
-            lock,
-            getVaultKey,
-            registerActivity,
-            logout,
-        }),
-        [
-            isUnlocked,
-            isUnlocking,
-            lockReason,
-            retryAt,
-            unlock,
-            unlockWithRecovery,
-            lock,
-            getVaultKey,
-            registerActivity,
-            logout,
-        ]
-    );
-
-    return (
-        <VaultContext.Provider value={value}>
-            {children}
-        </VaultContext.Provider>
-    );
+  return (
+    <VaultContext.Provider value={value}>{children}</VaultContext.Provider>
+  );
 };
 
 // Remount the entire vault session whenever
 // the authenticated account changes.
-export const VaultProvider = ({
-    children,
-}: VaultProviderProps) => {
-    const { user } = useAuth();
+export const VaultProvider = ({ children }: VaultProviderProps) => {
+  const { user } = useAuth();
 
-    return (
-        <VaultSessionProvider
-            key={user?.uid ?? "anonymous"}
-        >
-            {children}
-        </VaultSessionProvider>
-    );
+  return (
+    <VaultSessionProvider key={user?.uid ?? "anonymous"}>
+      {children}
+    </VaultSessionProvider>
+  );
 };
 
 export const useVault = () => {
-    const context = useContext(VaultContext);
+  const context = useContext(VaultContext);
 
-    if (!context) {
-        throw new Error(
-            "useVault must be used inside VaultProvider"
-        );
-    }
+  if (!context) {
+    throw new Error("useVault must be used inside VaultProvider");
+  }
 
-    return context;
+  return context;
 };

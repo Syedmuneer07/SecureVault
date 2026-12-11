@@ -3,16 +3,18 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "oxlint",
-    "preview": "vite preview",
-    "test:crypto": "vitest run src/lib/crypto/crypto.test.ts",
-    "test:password": "vitest run src/lib/passwordStrength.test.ts",
-    "test:kdf": "vitest run src/lib/crypto/keyDerivationCore.test.ts",
-    "test": "vitest run"
-  },
+ "scripts": {
+  "dev": "vite",
+  "build": "tsc -b && vite build",
+  "lint": "eslint .",
+  "preview": "vite preview",
+  "test": "vitest run",
+  "test:crypto": "vitest run src/lib/crypto/crypto.test.ts",
+  "test:password": "vitest run src/lib/passwordStrength.test.ts",
+  "test:kdf": "vitest run src/lib/crypto/keyDerivationCore.test.ts",
+  "test:session": "vitest run src/lib/security/vaultSession.test.ts",
+  "test:cancellation": "vitest run src/lib/crypto/cancellation.test.ts"
+},
   "dependencies": {
     "@tanstack/react-query": "^5.106.1",
     "@zxcvbn-ts/core": "3.0.4",

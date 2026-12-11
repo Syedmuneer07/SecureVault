@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
-
 import { useVault } from "../context/VaultContext";
 
 import {
@@ -20,13 +19,20 @@ import {
   decryptFile,
 } from "../lib/crypto/fileEncryption";
 
-import {
-  bytesToText,
-} from "../lib/crypto/encoding";
+import { bytesToText } from "../lib/crypto/encoding";
 
 import {
   VAULT_SECURITY_CONFIG,
 } from "../config/vault.config";
+
+import {
+  clearSensitiveBuffer,
+  isCryptoCancellationError,
+} from "../lib/crypto/cancellation";
+
+import type {
+  CryptoOperationOptions,
+} from "../lib/crypto/cancellation";
 
 import "../styles/dashboard.css";
 
@@ -37,108 +43,118 @@ const Dashboard = () => {
     isUnlocked,
     lock,
     logout,
-    getVaultKey,
+    acquireSessionLease,
   } = useVault();
 
-  const [testResult, setTestResult] =
-    useState("");
+  const [testResult, setTestResult] = useState("");
 
-  const [error, setError] =
-    useState("");
+  const [error, setError] = useState("");
 
-  const [testing, setTesting] =
-    useState(false);
+  const [testing, setTesting] = useState(false);
 
-  const [signingOut, setSigningOut] =
-    useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   // Development-only encryption test.
   // No actual user data is involved.
   const testVaultEncryption = async () => {
-    if (!user || testing) {
+  if (
+    !import.meta.env.DEV ||
+    !user ||
+    testing
+  ) {
+    return;
+  }
+
+  setTesting(true);
+
+  setError("");
+
+  setTestResult("");
+
+  let decrypted: ArrayBuffer | null = null;
+
+  try {
+    // Acquire a lease for the current session.
+    const lease = acquireSessionLease();
+
+    lease.assertValid();
+
+    // Connect the session to cryptographic cancellation.
+    const options: CryptoOperationOptions = {
+      signal: lease.signal,
+
+      assertValid: lease.assertValid,
+    };
+
+    const originalText =
+      "SecureVault encryption session test";
+
+    const documentId = crypto.randomUUID();
+
+    const file = new File(
+      [originalText],
+      "vault-test.txt",
+      {
+        type: "text/plain",
+      }
+    );
+
+    // Encrypt with cancellation support.
+    const encrypted = await encryptFile(
+      file,
+      lease.getKey(),
+      lease.uid,
+      documentId,
+      options
+    );
+
+    lease.assertValid();
+
+    // Decrypt with cancellation support.
+    decrypted = await decryptFile(
+      encrypted,
+      lease.getKey(),
+      lease.uid,
+      documentId,
+      options
+    );
+
+    lease.assertValid();
+
+    const result = bytesToText(
+      new Uint8Array(decrypted)
+    );
+
+    if (result !== originalText) {
+      throw new Error(
+        "Decrypted content does not match."
+      );
+    }
+
+    lease.assertValid();
+
+    setTestResult(
+      "Session-bound encryption and cancellation checks successful."
+    );
+  } catch (error) {
+    if (isCryptoCancellationError(error)) {
+      // Cancellation is expected when locking
+      // or signing out of the vault.
       return;
     }
 
-    setTesting(true);
+    setError(
+      "Unable to complete the encryption test."
+    );
+  } finally {
+    clearSensitiveBuffer(decrypted);
 
-    setError("");
-
-    setTestResult("");
-
-    let decrypted: ArrayBuffer | null = null;
-
-    try {
-      const vaultKey = getVaultKey();
-
-      const originalText =
-        "SecureVault encryption session test";
-
-      const documentId = crypto.randomUUID();
-
-      const file = new File(
-        [originalText],
-        "vault-test.txt",
-        { type: "text/plain" }
-      );
-
-      const encrypted = await encryptFile(
-        file,
-        vaultKey,
-        user.uid,
-        documentId
-      );
-
-      // Verify that the original session
-      // is still active.
-      if (getVaultKey() !== vaultKey) {
-        throw new Error(
-          "Vault session changed."
-        );
-      }
-
-      decrypted = await decryptFile(
-        encrypted,
-        vaultKey,
-        user.uid,
-        documentId
-      );
-
-      // Check again before using plaintext.
-      if (getVaultKey() !== vaultKey) {
-        throw new Error(
-          "Vault session changed."
-        );
-      }
-
-      const result = bytesToText(
-        new Uint8Array(decrypted)
-      );
-
-      if (result !== originalText) {
-        throw new Error(
-          "Decrypted content does not match."
-        );
-      }
-
-      setTestResult(
-        "Vault encryption and decryption successful."
-      );
-    } catch {
-      setError(
-        "Encryption test failed or the vault session ended."
-      );
-    } finally {
-      if (decrypted) {
-        new Uint8Array(decrypted).fill(0);
-      }
-
-      setTesting(false);
-    }
-  };
+    setTesting(false);
+  }
+};
 
   const handleLogout = async () => {
     setSigningOut(true);
-
     setError("");
 
     try {
@@ -176,19 +192,14 @@ const Dashboard = () => {
 
   return (
     <main className="secure-dashboard">
-
       <header className="dashboard-header">
-
         <div className="dashboard-brand">
-
           <ShieldCheck size={32} />
 
           <h1>SecureVault</h1>
-
         </div>
 
         <div className="dashboard-actions">
-
           <button
             className="dashboard-lock-button"
             onClick={lock}
@@ -205,31 +216,24 @@ const Dashboard = () => {
           >
             <LogOut size={18} />
 
-            Logout
+            {signingOut ? "Logging out..." : "Logout"}
           </button>
-
         </div>
-
       </header>
 
       <section className="dashboard-content">
-
         <div className="dashboard-welcome">
-
           <h2>Welcome to your vault</h2>
 
           <p>{user?.email}</p>
-
         </div>
 
         <div className="dashboard-session-card">
-
           <div className="dashboard-session-icon">
             <Unlock size={26} />
           </div>
 
           <div>
-
             <h3>
               {isUnlocked
                 ? "Vault unlocked"
@@ -242,13 +246,10 @@ const Dashboard = () => {
                 60000}{" "}
               minutes of inactivity.
             </p>
-
           </div>
-
         </div>
 
         <div className="dashboard-grid">
-
           {modules.map((module) => {
             const Icon = module.icon;
 
@@ -257,7 +258,6 @@ const Dashboard = () => {
                 key={module.title}
                 className="dashboard-module"
               >
-
                 <div className="dashboard-module-icon">
                   <Icon size={28} />
                 </div>
@@ -269,11 +269,9 @@ const Dashboard = () => {
                 <span className="dashboard-coming-soon">
                   Coming in {module.milestone}
                 </span>
-
               </article>
             );
           })}
-
         </div>
 
         {error && (
@@ -287,18 +285,17 @@ const Dashboard = () => {
 
         {import.meta.env.DEV && (
           <section className="dashboard-test">
-
             <h3>Development encryption test</h3>
 
             <p>
-              Verify the active vault key using
-              temporary test data.
+              Verify session-bound encryption and
+              decryption using temporary test data.
             </p>
 
             <button
               className="vault-primary-button"
               onClick={testVaultEncryption}
-              disabled={testing}
+              disabled={testing || !isUnlocked}
             >
               {testing
                 ? "Testing encryption..."
@@ -307,19 +304,14 @@ const Dashboard = () => {
 
             {testResult && (
               <div className="dashboard-test-success">
-
                 <CheckCircle2 size={20} />
 
                 {testResult}
-
               </div>
             )}
-
           </section>
         )}
-
       </section>
-
     </main>
   );
 };
