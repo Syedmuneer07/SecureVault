@@ -13,17 +13,19 @@ import {
   
   // Generate upload URL
   export const generateUploadUrl = async (
-    objectKey: string
+    objectKey: string,
+    size?: number
   ): Promise<string> => {
     const command = new PutObjectCommand({
       Bucket: R2_BUCKET,
       Key: objectKey,
+      ContentLength: size,
       ContentType: "application/octet-stream",
     });
   
     return getSignedUrl(r2Client, command, {
       expiresIn: env.r2PresignedUrlExpiry,
-      signableHeaders: new Set(["content-type"]),
+      signableHeaders: new Set(["content-type", "content-length"]),
     });
   };
   

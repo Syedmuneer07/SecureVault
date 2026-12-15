@@ -63,6 +63,9 @@ const userSchema = new Schema(
       default: null,
     },
 
+    documentBytes: { type: Number, default: 0, min: 0 },
+    reservedBytes: { type: Number, default: 0, min: 0 },
+
     lastLoginAt: {
       type: Date,
       default: Date.now,

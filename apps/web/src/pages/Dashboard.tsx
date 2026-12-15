@@ -1,3 +1,4 @@
+import { Link as RouteLink } from "react-router-dom";
 import { useState } from "react";
 
 import {
@@ -268,9 +269,11 @@ const Dashboard = () => {
 
                 <p>{module.description}</p>
 
-                <span className="dashboard-coming-soon">
+                {module.title === "Documents" ? (
+                  <RouteLink className="dashboard-coming-soon" to="/documents">Open documents &rarr;</RouteLink>
+                ) : <span className="dashboard-coming-soon">
                   Coming in {module.milestone}
-                </span>
+                </span>}
               </article>
             );
           })}

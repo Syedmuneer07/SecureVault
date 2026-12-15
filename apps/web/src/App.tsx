@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   Routes,
   Route,
@@ -24,6 +25,8 @@ import VaultUnlockGuard from
   "./Components/VaultUnlockGuard";
 
 import { useAuth } from "./context/AuthContext";
+
+const Documents = lazy(() => import("./pages/Documents"));
 
 const VaultSetupRoute = () => {
   const { user } = useAuth();
@@ -88,10 +91,11 @@ const App = () => {
               element={<Dashboard />}
             />
 
+            <Route path="/documents" element={<Suspense fallback={<p>Loading documents...</p>}><Documents /></Suspense>} />
+
             {/*
               Future protected routes:
 
-              /documents
               /passwords
               /links
               /settings

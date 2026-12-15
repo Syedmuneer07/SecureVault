@@ -1,3 +1,6 @@
+import documentRoutes from "./routes/document.routes.js";
+import { startCleanup } from "./services/document.service.js";
+import { Candidate, Upload, VaultDocument } from "./models/document.model.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -43,13 +46,19 @@ app.use("/api/v1", userRoutes);
 
 app.use("/api/v1/vault", vaultRoutes);
 
+app.use("/api/v1/documents", documentRoutes);
+app.use(((error, _req, res, _next) => {
+  res.status(error?.status === 413 ? 413 : 400).json({ success: false, code: "INVALID_REQUEST" });
+}) as express.ErrorRequestHandler);
+
 const startServer = async (): Promise<void> => {
   try {
     await connectDatabase();
 
-    await User.init();
+    await Promise.all([User.init(), Upload.init(), Candidate.init(), VaultDocument.init()]);
 
     await checkR2Connection();
+    startCleanup();
 
     app.listen(env.port, () => {
       console.log(

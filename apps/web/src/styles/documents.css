@@ -1,0 +1,61 @@
+﻿.documents a, .documents button, .doc-tools, .doc-row, .doc-row form,
+.doc-row fieldset, .doc-drop, .doc-heading, .doc-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.documents a, .doc-row > svg, .doc-drop > svg, .doc-status { color: #67e8f9; }
+.documents a { text-decoration: none; }
+.documents button, .documents select, .documents input {
+  margin: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  padding: 11px 13px;
+}
+.documents button, .documents select {
+  width: auto;
+  background: #334155;
+  color: #f1f5f9;
+  border: 1px solid #475569;
+}
+.documents button:hover { background: #475569; }
+.documents .primary { background: #67e8f9; color: #082f49; font-weight: bold; }
+.documents .primary:hover { background: #22d3ee; }
+.documents .danger, .documents [role=alert] { color: #fda4af; }
+.documents h1 { margin: 0; font-size: 30px; }
+.documents p { margin: 6px 0; color: #a8b7ca; font-size: 14px; }
+.doc-heading { justify-content: space-between; gap: 20px; }
+.doc-storage, .doc-drop label { font-size: 13px; color: #cbd5e1; }
+.doc-storage progress { display: block; width: 100%; margin: 6px 0; accent-color: #22d3ee; }
+.doc-drop, .doc-row, .doc-empty, .documents dialog {
+  background: #1e293b;
+  border: 1px solid #334155;
+  padding: 20px;
+  border-radius: 14px;
+}
+.doc-drop { margin-top: 24px; gap: 18px; border: 1px dashed #0891b2; background: #11283c; }
+.doc-drop label { margin-left: auto; }
+.doc-drop input:not([hidden]) { display: block; margin-top: 5px; }
+.doc-status { min-height: 42px; padding: 6px 0; }
+.doc-tools { margin-bottom: 16px; }
+.doc-tools input, .doc-row input, .doc-name { flex: 1 1 170px; min-width: 0; }
+.doc-name { overflow-wrap: anywhere; }
+.doc-tools select { max-width: 100%; }
+.doc-row { margin-bottom: 10px; gap: 16px; }
+.doc-row form { flex: 1; min-width: 0; }
+.doc-row fieldset { border: 0; margin: 0; padding: 0; min-width: 0; gap: 6px; }
+.doc-empty { text-align: center; }
+.documents dialog { width: min(94vw, 960px); color: white; }
+.documents dialog::backdrop { background: #020617db; }
+.documents dialog button { margin: 0 0 12px auto; }
+.documents dialog iframe, .documents dialog img { width: 100%; height: 72vh; border: 0; object-fit: contain; }
+@media (max-width: 680px) {
+  .documents .dashboard-content { padding: 18px; }
+  .doc-drop label, .doc-storage, .doc-tools input, .doc-row fieldset { flex-basis: 100%; }
+  .doc-drop .primary, .doc-row button { flex: 1; justify-content: center; }
+  .doc-drop label { margin: 0; }
+  .doc-row input { flex-basis: 100%; }
+  .documents .dashboard-actions { flex-wrap: wrap; }
+}
