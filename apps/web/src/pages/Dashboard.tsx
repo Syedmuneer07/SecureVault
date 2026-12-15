@@ -13,7 +13,8 @@ import {
 
 import { useAuth } from "../context/AuthContext";
 import { useVault } from "../context/VaultContext";
-
+import SensitiveResourceTest from
+  "../Components/SensitiveResourceTest";
 import {
   encryptFile,
   decryptFile,
@@ -153,6 +154,7 @@ const Dashboard = () => {
   }
 };
 
+  
   const handleLogout = async () => {
     setSigningOut(true);
     setError("");
@@ -311,6 +313,11 @@ const Dashboard = () => {
             )}
           </section>
         )}
+                {/* Step 9E.2D - Sensitive resource verification */}
+        {import.meta.env.DEV && (
+          <SensitiveResourceTest />
+        )}
+
       </section>
     </main>
   );

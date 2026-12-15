@@ -17,6 +17,10 @@ import { useAuth } from "./AuthContext";
 import { auth } from "../lib/firebase/auth";
 
 import {
+  SensitiveResourceManager,
+} from "../lib/security/sensitiveResourceManager";
+
+import {
   unlockVault as decryptVaultKey,
   unlockWithRecoveryKey,
 } from "../lib/crypto/vaultCrypto";
@@ -36,6 +40,13 @@ import type {
   VaultSession,
   VaultSessionLease,
 } from "../lib/security/vaultSession";
+import {
+  captureClock,
+  getElapsedTime,
+  inspectClock,
+} from "../lib/security/sessionClock";
+
+import type { ClockSnapshot } from "../lib/security/sessionClock";
 
 export type LockReason =
   | "initial"
@@ -45,7 +56,9 @@ export type LockReason =
   | "tab-hidden"
   | "account-changed"
   | "logout"
-  | "remote-lock";
+  | "remote-lock"
+  | "device-suspended"
+  | "clock-anomaly";
 
 interface VaultContextType {
   isUnlocked: boolean;
@@ -56,15 +69,23 @@ interface VaultContextType {
 
   retryAt: number;
 
-  unlock: (masterPassword: string) => Promise<void>;
+  unlock: (
+    masterPassword: string
+  ) => Promise<void>;
 
-  unlockWithRecovery: (recoveryKey: string) => Promise<void>;
+  unlockWithRecovery: (
+    recoveryKey: string
+  ) => Promise<void>;
 
   lock: () => void;
 
   getVaultKey: () => CryptoKey;
 
-  acquireSessionLease: () => VaultSessionLease;
+  acquireSessionLease:
+    () => VaultSessionLease;
+
+  createResourceManager:
+    () => SensitiveResourceManager;
 
   registerActivity: () => void;
 
@@ -107,6 +128,8 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
 
   const unlockControllerRef = useRef<AbortController | null>(null);
 
+  const unlockClockRef = useRef<ClockSnapshot | null>(null);
+
   const channelRef = useRef<BroadcastChannel | null>(null);
 
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -116,29 +139,34 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
   const [lockReason, setLockReason] = useState<LockReason>("initial");
 
   const [retryAt, setRetryAt] = useState(0);
+  const SESSION_CLOCK_POLICY = {
+    maxCheckGapMs: VAULT_SECURITY_CONFIG.MAX_CLOCK_CHECK_GAP_MS,
+
+    maxDriftMs: VAULT_SECURITY_CONFIG.MAX_CLOCK_DRIFT_MS,
+  } as const;
 
   // Internal lock implementation.
   const lockInternal = useCallback(
     (reason: LockReason, broadcast = false) => {
-      // Invalidate previous async operations.
       generationRef.current += 1;
 
-      // Capture the old session before clearing it.
       const previousSession = sessionRef.current;
 
       const previousUnlockController = unlockControllerRef.current;
 
-      // Remove active session references first.
+      // Remove all active session references.
       vaultKeyRef.current = null;
 
       sessionRef.current = null;
 
       unlockControllerRef.current = null;
 
-      // Notify all operations using the old session.
+      unlockClockRef.current = null;
+
+      // Invalidate all previous session leases.
       invalidateVaultSession(previousSession);
 
-      // Cancel an ongoing unlock operation.
+      // Cancel any ongoing unlock operation.
       previousUnlockController?.abort();
 
       if (mountedRef.current) {
@@ -147,7 +175,6 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
         setLockReason(reason);
       }
 
-      // Synchronize manual lock and logout across tabs.
       if (broadcast && uid) {
         try {
           channelRef.current?.postMessage({
@@ -155,7 +182,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
             uid,
           });
         } catch {
-          // Local locking still succeeds.
+          // Local locking remains effective.
         }
       }
     },
@@ -175,7 +202,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
       return false;
     }
 
-    // Reject sessions that have already been invalidated.
+    // Reject invalidated sessions.
     if (
       session.controller.signal.aborted ||
       session.generation !== generationRef.current
@@ -185,14 +212,14 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
       return false;
     }
 
-    // Verify account ownership.
+    // Verify the authenticated account.
     if (!uid || session.uid !== uid || auth.currentUser?.uid !== uid) {
       lockInternal("account-changed");
 
       return false;
     }
 
-    // Enforce visibility policy.
+    // Enforce the visibility policy.
     if (
       VAULT_SECURITY_CONFIG.LOCK_ON_TAB_HIDDEN &&
       document.visibilityState !== "visible"
@@ -202,39 +229,139 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
       return false;
     }
 
-    const now = performance.now();
+    // Capture both clocks.
+    const now = captureClock();
 
-    const sessionDuration = now - session.unlockedAt;
+    // Detect sleep, suspension or clock anomalies.
+    const inspection = inspectClock(
+      session.lastCheckedAt,
+      now,
+      SESSION_CLOCK_POLICY,
+    );
 
-    const inactivityDuration = now - session.lastActivityAt;
+    if (!inspection.valid) {
+  if (import.meta.env.DEV) {
+    console.log(
+      "[Vault Clock] Anomaly detected:",
+      inspection.reason
+    );
 
-    // Maximum unlocked session duration.
+    console.log(
+      "[Vault Clock] Wall elapsed:",
+      now.wallTime -
+        session.lastCheckedAt.wallTime
+    );
+
+    console.log(
+      "[Vault Clock] Monotonic elapsed:",
+      now.monotonicTime -
+        session.lastCheckedAt.monotonicTime
+    );
+  }
+
+  const reason: LockReason =
+    inspection.reason === "execution-gap"
+      ? "device-suspended"
+      : "clock-anomaly";
+
+  lockInternal(reason);
+
+  return false;
+}
+
+    let sessionDuration: number;
+
+    let inactivityDuration: number;
+
+    try {
+      sessionDuration = getElapsedTime(session.unlockedAt, now);
+
+      inactivityDuration = getElapsedTime(session.lastActivityAt, now);
+    } catch {
+      lockInternal("clock-anomaly");
+
+      return false;
+    }
+
+    // Enforce maximum session duration.
     if (sessionDuration >= VAULT_SECURITY_CONFIG.MAX_SESSION_DURATION_MS) {
       lockInternal("session-expired");
 
       return false;
     }
 
-    // Maximum inactivity duration.
+    // Enforce inactivity timeout.
     if (inactivityDuration >= VAULT_SECURITY_CONFIG.INACTIVITY_TIMEOUT_MS) {
       lockInternal("inactivity");
 
       return false;
     }
 
+    // Update only after all validation succeeds.
+    session.lastCheckedAt = now;
+
     return true;
   }, [uid, lockInternal]);
 
   // Called only after genuine user activity.
   const registerActivity = useCallback(() => {
+    // Validate before resetting the inactivity timer.
     if (!checkSession()) {
       return;
     }
 
-    if (sessionRef.current) {
-      sessionRef.current.lastActivityAt = performance.now();
+    const session = sessionRef.current;
+
+    if (!session) {
+      return;
     }
+
+    // Reuse the successfully validated snapshot.
+    session.lastActivityAt = session.lastCheckedAt;
   }, [checkSession]);
+
+  const checkPendingUnlock = useCallback(() => {
+    const controller = unlockControllerRef.current;
+
+    const previousClock = unlockClockRef.current;
+
+    if (!controller || !previousClock || controller.signal.aborted) {
+      return false;
+    }
+
+    if (!mountedRef.current || !uid || auth.currentUser?.uid !== uid) {
+      lockInternal("account-changed");
+
+      return false;
+    }
+
+    if (
+      VAULT_SECURITY_CONFIG.LOCK_ON_TAB_HIDDEN &&
+      document.visibilityState !== "visible"
+    ) {
+      lockInternal("tab-hidden");
+
+      return false;
+    }
+
+    const now = captureClock();
+
+    const inspection = inspectClock(previousClock, now, SESSION_CLOCK_POLICY);
+
+    if (!inspection.valid) {
+      lockInternal(
+        inspection.reason === "execution-gap"
+          ? "device-suspended"
+          : "clock-anomaly",
+      );
+
+      return false;
+    }
+
+    unlockClockRef.current = now;
+
+    return true;
+  }, [uid, lockInternal]);
 
   // Retrieve the active key.
   // Always validate the session first.
@@ -298,6 +425,18 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
       resolveKey: () => vaultKeyRef.current,
     });
   }, [checkSession]);
+  const createResourceManager = useCallback(
+  (): SensitiveResourceManager => {
+    const lease = acquireSessionLease();
+
+    lease.assertValid();
+
+    return new SensitiveResourceManager(
+      lease
+    );
+  },
+  [acquireSessionLease]
+);
 
   // Shared password/recovery unlock logic.
   const performUnlock = useCallback(
@@ -332,6 +471,8 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
 
       unlockControllerRef.current = controller;
 
+      unlockClockRef.current = captureClock();
+
       setIsUnlocking(true);
 
       const operationGeneration = ++generationRef.current;
@@ -345,7 +486,9 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
       try {
         // Fetch only the encrypted configuration.
         const response = await fetchVaultConfig(uid, controller.signal);
-
+        if (!checkPendingUnlock()) {
+          throw new DOMException("Unlock cancelled.", "AbortError");
+        }
         if (!isCurrentOperation()) {
           throw new Error("Unlock cancelled.");
         }
@@ -365,7 +508,12 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
                 uid,
                 controller.signal,
               );
-
+        if (!checkPendingUnlock()) {
+  throw new DOMException(
+    "Unlock cancelled.",
+    "AbortError"
+  );
+}
         // Prevent an old async operation
         // from restoring a locked vault.
         if (!isCurrentOperation() || document.visibilityState !== "visible") {
@@ -426,9 +574,13 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
             : "Unable to unlock vault. Check your recovery key or connection.",
         );
       } finally {
-        if (unlockControllerRef.current === controller) {
-          unlockControllerRef.current = null;
-        }
+        if (
+  unlockControllerRef.current === controller
+) {
+  unlockControllerRef.current = null;
+
+  unlockClockRef.current = null;
+}
 
         operationRef.current = false;
 
@@ -437,7 +589,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
         }
       }
     },
-    [uid],
+    [uid,checkPendingUnlock],
   );
 
   const unlock = useCallback(
@@ -461,75 +613,142 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
   useEffect(() => {
     mountedRef.current = true;
 
-    const unsubscribe = onAuthStateChanged(
-        auth,
-        (currentUser) => {
-            if (currentUser?.uid !== uid) {
-                lockInternal("account-changed");
-            }
-        }
-    );
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (currentUser?.uid !== uid) {
+        lockInternal("account-changed");
+      }
+    });
 
     return () => {
-        mountedRef.current = false;
+      mountedRef.current = false;
 
-        generationRef.current += 1;
+      generationRef.current += 1;
 
-        const previousSession =
-            sessionRef.current;
+      const previousSession = sessionRef.current;
 
-        const previousUnlockController =
-            unlockControllerRef.current;
+      const previousUnlockController = unlockControllerRef.current;
 
-        vaultKeyRef.current = null;
+      vaultKeyRef.current = null;
 
-        sessionRef.current = null;
+      sessionRef.current = null;
 
-        unlockControllerRef.current = null;
+      unlockControllerRef.current = null;
 
-        invalidateVaultSession(previousSession);
+      unlockClockRef.current = null;
 
-        previousUnlockController?.abort();
+      invalidateVaultSession(previousSession);
 
-        unsubscribe();
+      previousUnlockController?.abort();
+
+      unsubscribe();
     };
-}, [uid, lockInternal]);
+  }, [uid, lockInternal]);
 
   // Automatic inactivity and maximum session locking.
   useEffect(() => {
-    if (!isUnlocked) {
+  if (!isUnlocked && !isUnlocking) {
+    return;
+  }
+
+  const verifySession = () => {
+    if (sessionRef.current) {
+      checkSession();
+
       return;
     }
 
-    const timer = window.setInterval(
-      checkSession,
-      VAULT_SECURITY_CONFIG.SESSION_CHECK_INTERVAL_MS,
+    if (unlockControllerRef.current) {
+      checkPendingUnlock();
+    }
+  };
+
+  const handleActivity = (event: Event) => {
+    if (
+      !event.isTrusted ||
+      document.visibilityState !== "visible"
+    ) {
+      return;
+    }
+
+    registerActivity();
+  };
+
+  const activityEvents = [
+    "pointerdown",
+    "keydown",
+    "wheel",
+    "touchstart",
+  ] as const;
+
+  // Monitor both unlocked and unlocking sessions.
+  const intervalId = window.setInterval(
+    verifySession,
+    VAULT_SECURITY_CONFIG.SESSION_CHECK_INTERVAL_MS
+  );
+
+  // Track genuine user activity.
+  activityEvents.forEach((eventName) => {
+    window.addEventListener(
+      eventName,
+      handleActivity,
+      { passive: true }
     );
+  });
 
-    const handleActivity = (event: Event) => {
-      if (event.isTrusted && document.visibilityState === "visible") {
-        registerActivity();
-      }
-    };
+  // Recheck immediately when the window regains focus.
+  window.addEventListener(
+    "focus",
+    verifySession
+  );
 
-    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+  // Recheck when a page is restored.
+  window.addEventListener(
+    "pageshow",
+    verifySession
+  );
 
-    events.forEach((eventName) => {
-      window.addEventListener(eventName, handleActivity, { passive: true });
+  // Page Lifecycle API resume event.
+  // Supported by some browsers.
+  document.addEventListener(
+    "resume",
+    verifySession
+  );
+
+  // Validate immediately when monitoring starts.
+  verifySession();
+
+  return () => {
+    window.clearInterval(intervalId);
+
+    activityEvents.forEach((eventName) => {
+      window.removeEventListener(
+        eventName,
+        handleActivity
+      );
     });
 
-    window.addEventListener("focus", checkSession);
+    window.removeEventListener(
+      "focus",
+      verifySession
+    );
 
-    return () => {
-      window.clearInterval(timer);
+    window.removeEventListener(
+      "pageshow",
+      verifySession
+    );
 
-      events.forEach((eventName) => {
-        window.removeEventListener(eventName, handleActivity);
-      });
-
-      window.removeEventListener("focus", checkSession);
-    };
-  }, [isUnlocked, checkSession, registerActivity]);
+    document.removeEventListener(
+      "resume",
+      verifySession
+    );
+  };
+}, [
+  isUnlocked,
+  isUnlocking,
+  checkSession,
+  checkPendingUnlock,
+  registerActivity,
+]);
 
   // Lock when the tab is hidden.
   // Also invalidate an in-progress unlock.
@@ -587,33 +806,57 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
     };
   }, [uid, lockInternal]);
 
- const value = useMemo<VaultContextType>(
-    () => ({
-        isUnlocked,
-        isUnlocking,
-        lockReason,
-        retryAt,
-        unlock,
-        unlockWithRecovery,
-        lock,
-        getVaultKey,
-        acquireSessionLease,
-        registerActivity,
-        logout,
-    }),
-    [
-        isUnlocked,
-        isUnlocking,
-        lockReason,
-        retryAt,
-        unlock,
-        unlockWithRecovery,
-        lock,
-        getVaultKey,
-        acquireSessionLease,
-        registerActivity,
-        logout,
-    ]
+  const value = useMemo<VaultContextType>(
+  () => ({
+    isUnlocked,
+
+    isUnlocking,
+
+    lockReason,
+
+    retryAt,
+
+    unlock,
+
+    unlockWithRecovery,
+
+    lock,
+
+    getVaultKey,
+
+    acquireSessionLease,
+
+    createResourceManager,
+
+    registerActivity,
+
+    logout,
+  }),
+  [
+    isUnlocked,
+
+    isUnlocking,
+
+    lockReason,
+
+    retryAt,
+
+    unlock,
+
+    unlockWithRecovery,
+
+    lock,
+
+    getVaultKey,
+
+    acquireSessionLease,
+
+    createResourceManager,
+
+    registerActivity,
+
+    logout,
+  ]
 );
 
   return (

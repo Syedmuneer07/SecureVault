@@ -13,7 +13,10 @@
   "test:password": "vitest run src/lib/passwordStrength.test.ts",
   "test:kdf": "vitest run src/lib/crypto/keyDerivationCore.test.ts",
   "test:session": "vitest run src/lib/security/vaultSession.test.ts",
-  "test:cancellation": "vitest run src/lib/crypto/cancellation.test.ts"
+  "test:cancellation": "vitest run src/lib/crypto/cancellation.test.ts",
+  "test:clock": "vitest run src/lib/security/sessionClock.test.ts",
+  "test:resources": "vitest run src/lib/security/sensitiveResourceManager.test.ts",
+"test:preview": "vitest run src/lib/security/securePreview.test.ts"
 },
   "dependencies": {
     "@tanstack/react-query": "^5.106.1",

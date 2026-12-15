@@ -39,27 +39,36 @@ import {
     | "recovery";
   
   const LOCK_MESSAGES: Record<LockReason, string> = {
-    initial: "Enter your master password to continue.",
-  
-    manual: "You manually locked your vault.",
-  
-    inactivity: "Your vault was locked due to inactivity.",
-  
-    "session-expired":
-      "Your maximum vault session duration has expired.",
-  
-    "tab-hidden":
-      "Your vault was locked when you left the browser tab.",
-  
-    "account-changed":
-      "Unlock your vault for the current account.",
-  
-    logout:
-      "Your previous vault session has ended.",
-  
-    "remote-lock":
-      "Your vault was locked from another browser tab.",
-  };
+  initial:
+    "Enter your master password to unlock your vault.",
+
+  manual:
+    "Your vault has been securely locked.",
+
+  inactivity:
+    "Your vault was locked due to inactivity.",
+
+  "session-expired":
+    "Your vault session has expired. Please unlock again.",
+
+  "tab-hidden":
+    "Your vault was locked because the page became inactive.",
+
+  "account-changed":
+    "Your account session changed. Please unlock again.",
+
+  logout:
+    "Your vault was locked during sign out.",
+
+  "remote-lock":
+    "Your vault was locked from another browser tab.",
+
+  "device-suspended":
+    "Your vault was locked because device or browser activity was suspended.",
+
+  "clock-anomaly":
+    "Your vault was locked because an unexpected system clock change was detected.",
+};
   
   const VaultUnlock = () => {
     const { user } = useAuth();
