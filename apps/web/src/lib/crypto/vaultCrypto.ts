@@ -60,6 +60,7 @@ import {
       );
     }
   
+    signal?.throwIfAborted();
     const kdf = createKdfConfig();
   
     const kek = await deriveKeyFromPassword(
@@ -71,12 +72,14 @@ import {
     signal?.throwIfAborted();
   
     const temporaryVaultKey = await generateVaultKey();
+    signal?.throwIfAborted();
   
     const wrappedVaultKey = await wrapKey(
       temporaryVaultKey,
       kek,
       passwordContext(uid)
     );
+    signal?.throwIfAborted();
   
     const recoveryBytes = randomBytes(KEY_BYTES);
   
@@ -84,12 +87,14 @@ import {
       const recoveryCryptoKey = await importRecoveryKey(
         recoveryBytes
       );
+      signal?.throwIfAborted();
   
       const recoveryWrappedVaultKey = await wrapKey(
         temporaryVaultKey,
         recoveryCryptoKey,
         recoveryContext(uid)
       );
+      signal?.throwIfAborted();
   
       const config: VaultConfig = {
         version: CRYPTO_VERSION,
@@ -105,6 +110,7 @@ import {
         passwordContext(uid),
         ["wrapKey", "unwrapKey"]
       );
+      signal?.throwIfAborted();
   
       return {
         vaultKey,

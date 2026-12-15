@@ -106,7 +106,7 @@ export async function fetchCiphertext(row: Entry, op: Operation, progress?: (per
   op.check();
   if (!Number.isSafeInteger(row.encryptedSize) || row.encryptedSize < 17 || row.encryptedSize > MAX_FILE_SIZE + 16)
     throw new Error("Invalid download size");
-  const response = await fetch(url, { cache: "no-store", credentials: "omit", signal: op.signal, referrerPolicy: "no-referrer" });
+  const response = await fetch(url, { redirect: "error", cache: "no-store", credentials: "omit", signal: op.signal, referrerPolicy: "no-referrer" });
   op.check();
   if (!response.ok || Number(response.headers.get("content-length")) !== row.encryptedSize) {
     void response.body?.cancel().catch(() => undefined);
@@ -139,10 +139,15 @@ export async function fetchCiphertext(row: Entry, op: Operation, progress?: (per
 }
 
 export async function retrieve(row: Row, op: Operation, manager: SensitiveResourceManager, progress?: (percent: number) => void) {
-  const bytes = await fetchCiphertext(row, op, progress);
+  const entry = await currentDocument(row, op);
+  op.check();
+  const bytes = await fetchCiphertext(entry, op, progress);
   try {
     op.check();
-    return await openFile(row, row.mime, bytes, op, manager);
+    // Refuse to display a stale name or category after a long transfer.
+    await currentDocument(row, op);
+    op.check();
+    return await openFile(entry, row.mime, bytes, op, manager);
   } finally { new Uint8Array(bytes).fill(0); }
 }
 

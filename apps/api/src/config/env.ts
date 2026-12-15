@@ -2,13 +2,14 @@ import dotenv from "dotenv";
 import path from "node:path";
 
 dotenv.config({
+  quiet: true,
   path: path.resolve(process.cwd(), ".env"),
 });
 
 const env = {
   nodeEnv: process.env.NODE_ENV || "development",
 
-  port: Number(process.env.PORT) || 5000,
+  port: Number(process.env.PORT || 5000),
 
   clientOrigin:
     process.env.CLIENT_ORIGIN || "http://localhost:5173",
@@ -37,16 +38,15 @@ const env = {
     process.env.MAX_FILE_SIZE_MB || 25
   ),
 };
-console.log("Working directory:", process.cwd());
 
-console.log(
-  "Firebase environment variable:",
-  process.env.FIREBASE_SERVICE_ACCOUNT_PATH
-);
-
-console.log(
-  "Firebase config value:",
-  env.firebaseServiceAccount
-);
+const origin = URL.parse(env.clientOrigin);
+if (!origin || origin.origin !== env.clientOrigin || !["http:", "https:"].includes(origin.protocol) ||
+    !["production","development","test"].includes(env.nodeEnv) ||
+    (env.nodeEnv === "production" && (!process.env.CLIENT_ORIGIN || origin.protocol !== "https:")) ||
+    !Number.isInteger(env.port) || env.port < 1 || env.port > 65535 ||
+    !/^mongodb(\+srv)?:\/\//.test(env.mongodbUri) || !env.firebaseServiceAccount ||
+    !/^[a-f0-9]{32}$/i.test(env.r2AccountId) || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.r2BucketName)) {
+  throw new Error("Invalid server configuration");
+}
 
 export default env;

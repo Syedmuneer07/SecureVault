@@ -13,7 +13,7 @@ import type {
   ): Promise<void> => {
     const authHeader = req.headers.authorization;
   
-    if (!authHeader?.startsWith("Bearer ")) {
+    if (!authHeader || authHeader.length > 8192 || !/^Bearer [^\s,]+$/.test(authHeader)) {
       res.status(401).json({
         success: false,
         message: "Authentication required",

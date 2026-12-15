@@ -1,4 +1,5 @@
-﻿import { Router, type RequestHandler } from "express";
+import { accountLimit } from "../middleware/security.js";
+import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { requireActiveAccount, requireInitializedVault } from "../middleware/account.middleware.js";
@@ -7,7 +8,7 @@ import * as docs from "../services/document.service.js";
 
 const router = Router();
 router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
-router.use(authenticate, requireActiveAccount, requireInitializedVault);
+router.use(authenticate, accountLimit(240), requireActiveAccount, requireInitializedVault);
 
 type Input = { owner: string; id: string; body: unknown; before?: string };
 function handler(work: (input: Input) => Promise<unknown>, body = false, list = false): RequestHandler {
@@ -27,13 +28,13 @@ function handler(work: (input: Input) => Promise<unknown>, body = false, list = 
     }
   };
 }
-router.post("/uploads", handler(({ owner, body }) => docs.reserve(owner, schema.create.parse(body).plaintextSize), true));
-router.post("/uploads/:id/complete", handler(({ owner, id, body }) => docs.publish(owner, id, schema.complete.parse(body)), true));
+router.post("/uploads", accountLimit(30), handler(({ owner, body }) => docs.reserve(owner, schema.create.parse(body).plaintextSize), true));
+router.post("/uploads/:id/complete", accountLimit(30), handler(({ owner, id, body }) => docs.publish(owner, id, schema.complete.parse(body)), true));
 router.delete("/uploads/:id", handler(({ owner, id }) => docs.cancel(owner, id)));
 router.get("/", handler(({ owner, before }) => docs.list(owner, before), false, true));
 router.get("/usage", handler(({ owner }) => docs.usage(owner)));
 router.get("/:id", handler(({ owner, id }) => docs.details(owner, id)));
-router.post("/:id/download", handler(({ owner, id }) => docs.details(owner, id, true)));
+router.post("/:id/download", accountLimit(90), handler(({ owner, id }) => docs.details(owner, id, true)));
 router.patch("/:id", handler(({ owner, id, body }) => docs.rename(owner, id, schema.update.parse(body).metadata), true));
 router.delete("/:id", handler(({ owner, id }) => docs.erase(owner, id)));
 export default router;

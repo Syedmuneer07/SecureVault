@@ -3,7 +3,9 @@ import { bytesToBase64 } from "../lib/crypto/encoding";
 import { operation, unseal } from "../lib/crypto/documents";
 import { generateVaultKey } from "../lib/crypto/keyManagement";
 import { createVaultSession, createVaultSessionLease, invalidateVaultSession } from "../lib/security/vaultSession";
-import { upload } from "./document.service";
+import { SensitiveResourceManager } from "../lib/security/sensitiveResourceManager";
+import { prepare, seal } from "../lib/crypto/documents";
+import { upload, retrieve } from "./document.service";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("../lib/api", () => ({ apiRequest: api }));
@@ -58,4 +60,24 @@ it.each(["success", "cancel", "lock"])("handles %s during a dummy PUT", async mo
   expect(sent.byteLength).toBe(file.size + 16);
   expect(new TextDecoder().decode(sent)).not.toContain("plaintext");
   expect(JSON.stringify(api.mock.calls)).not.toMatch(/secret\.pdf|Private|dummy plaintext/);
+});
+
+it("rejects a rename during download before exposing a preview URL", async () => {
+  const key = await generateVaultKey(false);
+  const session = createVaultSession("dummy", 1);
+  const lease = createVaultSessionLease({ session, resolveKey: () => key, validateSession: () => true });
+  const op = operation(lease, new AbortController().signal);
+  const manager = new SensitiveResourceManager(lease);
+  const file = new File(["%PDF-dummy plaintext"], "dummy.pdf");
+  const fields = { name: file.name, category: "Test", mime: "application/pdf" } as const;
+  const { ciphertext, envelope } = await prepare(file, fields.category, "id", op);
+  const row = { ...fields, id: "id", plaintextSize: file.size, encryptedSize: ciphertext.byteLength,
+    envelope, createdAt: new Date().toISOString() };
+  const metadata = await seal({ ...fields, name: "changed.pdf" }, row.id, op);
+  api.mockResolvedValueOnce({ document: row }).mockResolvedValueOnce({ url: "https://example.invalid" })
+    .mockResolvedValueOnce({ document: { ...row, envelope: { ...envelope, metadata } } });
+  vi.stubGlobal("fetch", async () => new Response(ciphertext, { headers: { "content-length": String(ciphertext.byteLength) } }));
+  await expect(retrieve(row, op, manager)).rejects.toThrow("Metadata changed");
+  expect(manager.getStatistics().total).toBe(0);
+  invalidateVaultSession(session);
 });

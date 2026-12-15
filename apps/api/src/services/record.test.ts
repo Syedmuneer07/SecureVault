@@ -3,7 +3,7 @@ import { records } from "./record.service.js";
 import { identifier, limit, write } from "../validators/record.validator.js";
 
 const model = vi.hoisted(() => ({
-  distinct: vi.fn(), create: vi.fn(), find: vi.fn(), findOne: vi.fn(), updateOne: vi.fn(), deleteOne: vi.fn(),
+  deleteMany: vi.fn(), distinct: vi.fn(), create: vi.fn(), find: vi.fn(), findOne: vi.fn(), updateOne: vi.fn(), deleteOne: vi.fn(),
 }));
 vi.mock("../models/record.model.js", () => ({ RecordModel: model }));
 
@@ -11,7 +11,7 @@ const format = { version: 1, algorithm: "AES-GCM", iv: Buffer.alloc(12).toString
 const key = { ...format, ciphertext: Buffer.alloc(48).toString("base64") };
 const input = { revision: 0, envelope: { key, data: { ...key } } };
 const links = records("a", "links");
-beforeEach(() => { vi.resetAllMocks(); model.distinct.mockResolvedValue([]); });
+beforeEach(() => { vi.resetAllMocks(); model.deleteMany.mockResolvedValue({ deletedCount: 0 }); model.distinct.mockResolvedValue([]); });
 
 it("validates exact versioned encrypted envelopes", () => {
   const schema = write("links");
@@ -94,4 +94,13 @@ it("keeps credentials in their own quota and ownership scope", async () => {
   model.deleteOne.mockResolvedValue({ deletedCount: 0 });
   await expect(credentials.remove("id", 1)).rejects.toMatchObject({ status: 409 });
   expect(model.deleteOne).toHaveBeenCalledWith({ owner: "a", kind: "credentials", id: "id", revision: 1 });
+});
+
+it("reclaims expired drafts only within the full quota scope", async () => {
+  model.distinct.mockResolvedValueOnce(Array.from({ length: limit }, (_, i) => i));
+  model.deleteMany.mockResolvedValueOnce({ deletedCount: 1 });
+  await links.reserve();
+  expect(model.deleteMany).toHaveBeenCalledWith({ owner: "a", kind: "links", revision: 0,
+    expiresAt: { $lte: expect.any(Date) } });
+  expect(model.create).toHaveBeenCalledOnce();
 });

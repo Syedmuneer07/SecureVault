@@ -16,3 +16,15 @@ dist/
 .DS_Store
 Thumbs.db
 
+
+# Private configuration and key material
+.env.*
+!.env.example
+credentials/
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.p12
+*.pfx
+*.key

@@ -1,84 +1,29 @@
-import { RecordModel } from "./models/record.model.js";
-import { recordRoutes } from "./routes/record.routes.js";
-import documentRoutes from "./routes/document.routes.js";
-import { startCleanup } from "./services/document.service.js";
-import { Candidate, Upload, VaultDocument } from "./models/document.model.js";
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-
+import { createServer } from "node:http";
+import { app } from "./app.js";
 import env from "./config/env.js";
-
-import {
-  connectDatabase,
-} from "./config/database.js";
-
-import {
-  checkR2Connection,
-} from "./services/r2Storage.service.js";
-
+import { connectDatabase } from "./config/database.js";
+import { checkR2Connection } from "./services/r2Storage.service.js";
+import { startCleanup } from "./services/document.service.js";
+import { RecordModel } from "./models/record.model.js";
+import { Candidate, Upload, VaultDocument } from "./models/document.model.js";
 import { User } from "./models/user.model.js";
 
-import userRoutes from "./routes/user.routes.js";
-import vaultRoutes from "./routes/vault.routes.js";
-
-const app = express();
-
-app.disable("x-powered-by");
-
-app.use(helmet());
-
-app.use(
-  cors({
-    origin: env.clientOrigin,
-  })
-);
-
-app.use(express.json({ limit: "32kb" }));
-
-app.get("/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "SecureVault API is running",
-    environment: env.nodeEnv,
-  });
-});
-
-app.use("/api/v1", userRoutes);
-
-app.use("/api/v1/vault", vaultRoutes);
-
-app.use("/api/v1/credentials", recordRoutes("credentials"));
-app.use("/api/v1/links", recordRoutes("links"));
-app.use("/api/v1/documents", documentRoutes);
-app.use(((error, _req, res, _next) => {
-  res.status(error?.status === 413 ? 413 : 400).json({ success: false, code: "INVALID_REQUEST" });
-}) as express.ErrorRequestHandler);
-
-const startServer = async (): Promise<void> => {
-  try {
-    await connectDatabase();
-
-    await Promise.all([RecordModel.init(), User.init(), Upload.init(), Candidate.init(), VaultDocument.init()]);
-
-    await checkR2Connection();
-    startCleanup();
-
-    app.listen(env.port, () => {
-      console.log(
-        `SecureVault API running on http://localhost:${env.port}`
-      );
-    });
-  } catch (error) {
-    console.error(
-      "Server startup failed:",
-      error instanceof Error
-        ? error.message
-        : "Unknown error"
-    );
-
+async function startServer() {
+  await connectDatabase();
+  await Promise.all([RecordModel.init(), User.init(), Upload.init(), Candidate.init(), VaultDocument.init()]);
+  await checkR2Connection();
+  const server = createServer({ requestTimeout: 30000, headersTimeout: 15000, keepAliveTimeout: 5000 }, app);
+  server.setTimeout(240000);
+  server.on("error", () => {
+    console.error(JSON.stringify({ event: "listen_failed" }));
     process.exit(1);
-  }
-};
-
-startServer();
+  });
+  server.listen(env.port, () => {
+    startCleanup();
+    console.info(JSON.stringify({ event: "api_ready" }));
+  });
+}
+startServer().catch(() => {
+  console.error(JSON.stringify({ event: "startup_failed" }));
+  process.exit(1);
+});

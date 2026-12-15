@@ -14,7 +14,7 @@ const testR2 = async () => {
 
     try {
         // Step 1: Generate upload URL
-        const uploadUrl = await generateUploadUrl(objectKey);
+        const uploadUrl = await generateUploadUrl(objectKey, Buffer.byteLength(content));
 
         console.log("Upload URL generated");
 
@@ -83,7 +83,7 @@ const testR2 = async () => {
             unsignedResponse.status
         );
 
-        console.log("Unsigned response:", responseBody);
+
 
         const isAuthorizationError =
             unsignedResponse.status === 400 &&
@@ -112,13 +112,7 @@ const testR2 = async () => {
     console.log("All R2 tests passed");
 };
 
-testR2().catch((error) => {
-    console.error(
-        "R2 test failed:",
-        error instanceof Error
-            ? error.message
-            : "Unknown error"
-    );
-
+testR2().catch(() => {
+    console.error("R2 test failed");
     process.exitCode = 1;
 });

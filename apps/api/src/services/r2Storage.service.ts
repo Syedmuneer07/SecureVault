@@ -14,7 +14,7 @@ import {
   // Generate upload URL
   export const generateUploadUrl = async (
     objectKey: string,
-    size?: number
+    size: number
   ): Promise<string> => {
     const command = new PutObjectCommand({
       Bucket: R2_BUCKET,
@@ -76,5 +76,5 @@ import {
       })
     );
   
-    console.log("Cloudflare R2 connected successfully");
+
   };

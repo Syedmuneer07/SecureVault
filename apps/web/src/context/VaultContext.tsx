@@ -238,24 +238,6 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
     );
 
     if (!inspection.valid) {
-  if (import.meta.env.DEV) {
-    console.log(
-      "[Vault Clock] Anomaly detected:",
-      inspection.reason
-    );
-
-    console.log(
-      "[Vault Clock] Wall elapsed:",
-      now.wallTime -
-        session.lastCheckedAt.wallTime
-    );
-
-    console.log(
-      "[Vault Clock] Monotonic elapsed:",
-      now.monotonicTime -
-        session.lastCheckedAt.monotonicTime
-    );
-  }
 
   const reason: LockReason =
     inspection.reason === "execution-gap"

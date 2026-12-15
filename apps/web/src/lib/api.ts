@@ -61,6 +61,8 @@ export const apiRequest = async (
       signal,
       headers,
       cache: "no-store",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
     }
   );
 

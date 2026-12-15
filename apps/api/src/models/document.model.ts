@@ -35,6 +35,7 @@ export const VaultDocument = mongoose.model("VaultDocument", document);
 const candidate = new Schema({
   owner: base.owner,
   objectKey: { ...base.objectKey, match: /^sv1\/files\/[a-f0-9-]{36}$/ },
+  cleaning: Boolean,
   cleanupAt: { type: Date, required: true, index: true },
 }, options);
 export const Candidate = mongoose.model("DocumentCandidate", candidate);

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 ﻿import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 import { Candidate, Upload, VaultDocument as Doc } from "../models/document.model.js";
@@ -31,6 +32,8 @@ export async function reserve(owner: string, plaintextSize: number) {
       ] }, quota] },
     }, { $inc: { reservedBytes: encryptedSize } }, { session });
     if (!result.modifiedCount) throw new DocumentError(409, "QUOTA_EXCEEDED");
+    if (await Upload.countDocuments({ owner }).session(session) >= 50)
+      throw new DocumentError(409, "TOO_MANY_UPLOADS");
     await Upload.create([{ owner, id, objectKey, plaintextSize, encryptedSize, expiresAt, status: "pending" }], { session });
   });
   return { id, encryptedSize, expiresAt, url };
@@ -59,10 +62,11 @@ export async function publish(owner: string, id: string, envelope: Envelope) {
     const upload = await Upload.findOneAndUpdate({
       ...filter, expiresAt: { $gt: now },
       $or: [{ status: "pending" }, { leaseUntil: { $lte: now } }],
-    }, { $set: { status: "finalizing", attempt, leaseUntil: new Date(+now + 240000) } }, { new: true });
+    }, { $set: { status: "finalizing", attempt, leaseUntil: new Date(+now + 240000) } }, { returnDocument: "after" });
     if (!upload) {
       const prior = await Doc.findOne({ ...filter, status: "ready" });
-      if (prior && prior.envelope.digest === envelope.digest) return { id };
+      if (prior && prior.envelope.digest === envelope.digest &&
+          prior.envelope.iv === envelope.iv && isDeepStrictEqual(prior.envelope.wrappedFileKey, envelope.wrappedFileKey)) return { id };
       throw new DocumentError(409, "UPLOAD_UNAVAILABLE");
     }
     const objectKey = "sv1/files/" + attempt;
@@ -77,7 +81,7 @@ export async function publish(owner: string, id: string, envelope: Envelope) {
         const usage = await User.updateOne({ ...active(owner), reservedBytes: { $gte: encryptedSize } },
           { $inc: { reservedBytes: -encryptedSize, documentBytes: encryptedSize } }, { session });
         if (!usage.modifiedCount) throw new Error("Reservation mismatch");
-        const candidate = await Candidate.deleteOne({ owner, objectKey }, { session });
+        const candidate = await Candidate.deleteOne({ owner, objectKey, cleaning: { $ne: true } }, { session });
         if (!candidate.deletedCount) throw new Error("Missing candidate");
         await Doc.create([{ ...filter, objectKey, plaintextSize, encryptedSize, envelope, status: "ready" }], { session });
       });
@@ -93,7 +97,7 @@ export async function publish(owner: string, id: string, envelope: Envelope) {
 
 export async function erase(owner: string, id: string) {
   const filter = scope(owner, id);
-  const doc = await Doc.findOneAndUpdate(filter, { $set: { status: "deleting" } }, { new: true });
+  const doc = await Doc.findOneAndUpdate(filter, { $set: { status: "deleting" } }, { returnDocument: "after" });
   if (!doc) return;
   await deleteObject(doc.objectKey);
   await transaction(async session => {
@@ -134,6 +138,10 @@ export async function cleanCandidates() {
   const pending = await Candidate.find({ cleanupAt: { $lte: new Date() } }).sort({ cleanupAt: 1 }).limit(200).lean();
   for (const { owner, objectKey } of pending) {
     try {
+      // Exclude publication atomically before checking references or touching R2.
+      const claim = await Candidate.updateOne({ owner, objectKey, cleanupAt: { $lte: new Date() } },
+        { $set: { cleaning: true } }, { writeConcern: { w: "majority" } });
+      if (!claim.matchedCount) continue;
       if (await Doc.exists({ owner, objectKey })) continue;
       await deleteObject(objectKey);
       await Candidate.deleteOne({ owner, objectKey });

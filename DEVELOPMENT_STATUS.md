@@ -1,8 +1,8 @@
 ﻿# SecureVault development status
 
-## Current checkpoint — Step 14 complete
+## Current checkpoint — Step 15A internal review
 
-Implementation and live browser verification are complete for Step 14. The last automated run passed 264 frontend tests and 40 backend tests (304 total). Both production builds passed. The main JavaScript bundle decreased by 80.7%.
+Step 15A hardening and scoped verification are complete. Deployment preparation is conditional on the open items in [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Production clearance remains open. The latest run passed 268 frontend and 68 backend tests (336 total). Both builds passed. Main JavaScript is 405.24 kB. The Step 14 baseline was 412.59 kB after an 80.7% reduction.
 
 | User-reported module and UI live checks | Passed |
 | --- | ---: |
@@ -12,7 +12,7 @@ Implementation and live browser verification are complete for Step 14. The last 
 | Step 14 — Application UI and UX | 20/20 |
 | **Total** | **71/71** |
 
-Next milestone is Step 15A — Final Security Hardening and Integration Testing.
+Step 14 implementation and user-reported live verification remain complete. The following historical entries reflect the checks available at each milestone.
 
 ## Step 9E.2E — 15 December 2026
 
@@ -146,9 +146,11 @@ Advanced backend integration testing, physical mobile-device verification, brows
 
 ## Step 15A — Final Security Hardening and Integration Testing
 
-Planned work only. Implementation has not started.
+15 December 2026. See [the internal security review](SECURITY_REVIEW.md) for severity, controls, evidence and release gates.
 
-- Review environment validation, trusted CORS origins, security headers, rate limits, error responses and sensitive logging.
-- Test account isolation, session invalidation and failed sign-out recovery with disposable accounts.
-- Exercise concurrent uploads, quota contention, staging replay, failed deletion retries, orphan cleanup, stale record edits and draft expiry in an isolated test environment.
-- Rerun both test suites and production builds. Record integration evidence separately from automated and user-reported checks.
+- Added API request limits, strict origin and input handling, safe diagnostics, security headers and timeouts. Hardened upload retries, orphan cleanup, draft reclamation, cancellation and single-document metadata checks. Removed Analytics initialization. Existing vault formats are unchanged.
+- Local regression passed all 304 existing tests plus 32 new tests. Both npm test commands and both npm run build commands passed. The lazy PasswordStrength chunk still triggers a size warning.
+- Approved live checks used two disposable Firebase accounts with Atlas and private R2. Both completed encrypted record and document round trips, retries and usage verification. Scoped cleanup succeeded. Live testing preceded the last cleanup and UI refinements.
+- Simulated rejection, race and failure cases are separate from live checks. Desktop Chrome measured 76.6 MiB for a local 25 MiB upload, 76.1 MiB for download, 301.2 MiB for preview stress and 139.3 MiB for a 100 MiB ZIP. These are sampled main-isolate figures. Worker and native memory remain unmeasured.
+- npm audit reported zero web findings and six moderate API entries. No critical or high findings remain in those reports. No high-confidence secret scan hits.
+- Pending work includes isolated backend contention, replay, expiry and failure testing, final hosting and ingress verification, dependency risk review, final UI regression, physical mobile and full browser memory profiling, accessibility and an independent audit. Steps 15B and 15C have not started.

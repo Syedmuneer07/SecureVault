@@ -87,3 +87,12 @@ describe("authentication lifecycle", () => {
     expect(getIdToken).not.toHaveBeenCalled();
   });
 });
+
+it("prevents redirect, cache and referrer overrides on authenticated calls", async () => {
+  start();
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    expect(init).toMatchObject({ redirect: "error", cache: "no-store", referrerPolicy: "no-referrer" });
+    return Response.json({});
+  });
+  await apiRequest("/me", { redirect: "follow", cache: "force-cache", referrerPolicy: "unsafe-url" });
+});

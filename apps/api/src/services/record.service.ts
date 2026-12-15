@@ -16,6 +16,11 @@ export function records(owner: string, kind: Kind) {
         const taken = new Set(await Model.distinct("slot", scope));
         let slot = 0;
         while (taken.has(slot)) slot++;
+        if (slot >= limit && retry === 0) {
+          // TTL sweeps are asynchronous. Reclaim only expired drafts in this account and kind.
+          const expired = await Model.deleteMany({ ...scope, revision: 0, expiresAt: { $lte: new Date() } });
+          if (expired.deletedCount) continue;
+        }
         if (slot >= limit) throw new RecordError(409, "RECORD_LIMIT");
         const id = randomUUID();
         try {

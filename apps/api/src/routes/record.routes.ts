@@ -1,4 +1,5 @@
-﻿import { Router, type RequestHandler } from "express";
+import { accountLimit } from "../middleware/security.js";
+import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { requireActiveAccount, requireInitializedVault } from "../middleware/account.middleware.js";
@@ -9,7 +10,7 @@ const empty = z.strictObject({});
 export function recordRoutes(kind: Kind) {
   const router = Router();
   router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
-  router.use(authenticate, requireActiveAccount, requireInitializedVault);
+  router.use(authenticate, accountLimit(240), requireActiveAccount, requireInitializedVault);
   const handle: RequestHandler = async (req, res) => {
     try {
       const service = records(req.user!.uid, kind);
@@ -28,7 +29,7 @@ export function recordRoutes(kind: Kind) {
       else res.status(503).json({ success: false, code: "RECORD_OPERATION_FAILED" });
     }
   };
-  router.route("/").get(handle).post(handle);
-  router.route("/:id").get(handle).put(handle).delete(handle);
+  router.route("/").get(handle).post(accountLimit(30), handle);
+  router.route("/:id").get(handle).put(accountLimit(60), handle).delete(accountLimit(60), handle);
   return router;
 }

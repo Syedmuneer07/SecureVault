@@ -1,3 +1,4 @@
+import { accountLimit, noInput } from "../middleware/security.js";
 import { Router } from "express";
 
 import {
@@ -32,18 +33,24 @@ router.use((_req, res, next) => {
 });
 
 // All vault routes require authentication.
-router.use(authenticate);
+router.use(authenticate, accountLimit(90));
+router.use((req, res, next) => {
+  if (Object.keys(req.query).length) { res.status(400).json({ success: false, code: "INVALID_REQUEST" }); return; }
+  next();
+});
 router.use(requireActiveAccount);
 
 // Check initialization status.
 router.get(
   "/status",
+  noInput,
   getVaultStatusController
 );
 
 // Initialize a new vault.
 router.post(
   "/config",
+  accountLimit(5),
   validateBody(vaultConfigValidator),
   initializeVaultController
 );
@@ -51,6 +58,7 @@ router.post(
 // Retrieve encrypted vault configuration.
 router.get(
   "/config",
+  noInput,
   requireInitializedVault,
   getVaultConfigController
 );

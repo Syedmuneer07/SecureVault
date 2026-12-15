@@ -8,12 +8,7 @@ export const connectDatabase = async (): Promise<void> => {
     throw new Error("MONGODB_URI is not configured");
   }
 
-  try {
-    await mongoose.connect(env.mongodbUri);
-
-    console.log("MongoDB connected successfully");
-  } catch (error) {
-    console.error("MongoDB connection failed:", error);
-    process.exit(1);
-  }
+  await mongoose.connect(env.mongodbUri, { serverSelectionTimeoutMS: 15000 });
+  const hello = await mongoose.connection.db!.admin().command({ hello: 1 });
+  if (!hello.setName && hello.msg !== "isdbgrid") throw new Error("MongoDB transactions required");
 };
