@@ -1,3 +1,4 @@
+import { authSession } from "../lib/security/authSession";
 import { useEffect, useRef, useState } from "react";
 
 import type { FormEvent } from "react";
@@ -73,7 +74,7 @@ const sameConfig = (first: VaultConfig, second: VaultConfig): boolean => {
 };
 
 const VaultSetup = () => {
-  const { user, logout } = useAuth();
+  const { user, generation, logout } = useAuth();
 
   const navigate = useNavigate();
 
@@ -128,7 +129,7 @@ const VaultSetup = () => {
   }, []);
 
   const isCurrentSession = (expectedUid: string) => {
-    return mounted.current && auth.currentUser?.uid === expectedUid;
+    return mounted.current && user?.uid === expectedUid && authSession.matches(auth.currentUser, generation);
   };
 
   // Check that the user actually needs setup.
@@ -235,7 +236,7 @@ const VaultSetup = () => {
 
   // Download recovery key locally.
   const downloadRecoveryKey = () => {
-    if (!pendingSetup || pendingSetup.uid !== auth.currentUser?.uid) {
+    if (!pendingSetup || !isCurrentSession(pendingSetup.uid)) {
       return;
     }
 
@@ -301,7 +302,7 @@ const VaultSetup = () => {
       return;
     }
 
-    if (pendingSetup.uid !== uid || auth.currentUser?.uid !== uid) {
+    if (pendingSetup.uid !== uid || !isCurrentSession(uid)) {
       setError("Your account session changed.");
       return;
     }

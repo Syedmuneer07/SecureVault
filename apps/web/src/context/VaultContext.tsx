@@ -10,7 +10,8 @@ import {
 
 import type { ReactNode } from "react";
 
-import { onAuthStateChanged } from "firebase/auth";
+import { authSession } from "../lib/security/authSession";
+import { openLockChannel } from "../lib/security/lockChannel";
 
 import { useAuth } from "./AuthContext";
 
@@ -107,7 +108,7 @@ type UnlockMethod = "password" | "recovery";
 const VaultContext = createContext<VaultContextType | undefined>(undefined);
 
 const VaultSessionProvider = ({ children }: VaultProviderProps) => {
-  const { user, logout: authLogout } = useAuth();
+  const { user, generation, logout: authLogout } = useAuth();
 
   const uid = user?.uid;
 
@@ -130,7 +131,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
 
   const unlockClockRef = useRef<ClockSnapshot | null>(null);
 
-  const channelRef = useRef<BroadcastChannel | null>(null);
+  const channelRef = useRef<ReturnType<typeof openLockChannel> | null>(null);
 
   const [isUnlocked, setIsUnlocked] = useState(false);
 
@@ -177,10 +178,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
 
       if (broadcast && uid) {
         try {
-          channelRef.current?.postMessage({
-            type: "LOCK_VAULT",
-            uid,
-          });
+          channelRef.current?.send();
         } catch {
           // Local locking remains effective.
         }
@@ -213,7 +211,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
     }
 
     // Verify the authenticated account.
-    if (!uid || session.uid !== uid || auth.currentUser?.uid !== uid) {
+    if (!uid || session.uid !== uid || !authSession.matches(auth.currentUser, generation)) {
       lockInternal("account-changed");
 
       return false;
@@ -301,7 +299,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
     session.lastCheckedAt = now;
 
     return true;
-  }, [uid, lockInternal]);
+  }, [uid, generation, lockInternal]);
 
   // Called only after genuine user activity.
   const registerActivity = useCallback(() => {
@@ -329,7 +327,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
       return false;
     }
 
-    if (!mountedRef.current || !uid || auth.currentUser?.uid !== uid) {
+    if (!mountedRef.current || !uid || !authSession.matches(auth.currentUser, generation)) {
       lockInternal("account-changed");
 
       return false;
@@ -361,7 +359,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
     unlockClockRef.current = now;
 
     return true;
-  }, [uid, lockInternal]);
+  }, [uid, generation, lockInternal]);
 
   // Retrieve the active key.
   // Always validate the session first.
@@ -441,7 +439,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
   // Shared password/recovery unlock logic.
   const performUnlock = useCallback(
     async (credential: string, method: UnlockMethod): Promise<void> => {
-      if (!uid || auth.currentUser?.uid !== uid) {
+      if (!mountedRef.current || !uid || !authSession.matches(auth.currentUser, generation)) {
         throw new Error("Authentication required.");
       }
 
@@ -481,7 +479,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
         mountedRef.current &&
         !controller.signal.aborted &&
         generationRef.current === operationGeneration &&
-        auth.currentUser?.uid === uid;
+        authSession.matches(auth.currentUser, generation);
 
       try {
         // Fetch only the encrypted configuration.
@@ -589,7 +587,7 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
         }
       }
     },
-    [uid,checkPendingUnlock],
+    [uid, generation, checkPendingUnlock],
   );
 
   const unlock = useCallback(
@@ -602,47 +600,30 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
     [performUnlock],
   );
 
-  // Always lock before signing out.
-  const logout = useCallback(async () => {
-    lockInternal("logout", true);
+  const logout = authLogout;
 
-    await authLogout();
-  }, [authLogout, lockInternal]);
-
-  // Provider lifecycle and Firebase account changes.
   useEffect(() => {
     mountedRef.current = true;
-
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser?.uid !== uid) {
-        lockInternal("account-changed");
-      }
-    });
+    const signal = authSession.signal;
+    const invalidate = () => {
+      if (authSession.signingOut) lockInternal("logout", true);
+      else lockInternal("account-changed");
+    };
+    if (uid && authSession.matches(auth.currentUser, generation)) {
+      channelRef.current = openLockChannel(uid, () => lockInternal("remote-lock"));
+      signal.addEventListener("abort", invalidate, { once: true });
+    } else if (uid) {
+      invalidate();
+    }
 
     return () => {
       mountedRef.current = false;
-
-      generationRef.current += 1;
-
-      const previousSession = sessionRef.current;
-
-      const previousUnlockController = unlockControllerRef.current;
-
-      vaultKeyRef.current = null;
-
-      sessionRef.current = null;
-
-      unlockControllerRef.current = null;
-
-      unlockClockRef.current = null;
-
-      invalidateVaultSession(previousSession);
-
-      previousUnlockController?.abort();
-
-      unsubscribe();
+      signal.removeEventListener("abort", invalidate);
+      channelRef.current?.close();
+      channelRef.current = null;
+      lockInternal("account-changed");
     };
-  }, [uid, lockInternal]);
+  }, [uid, generation, lockInternal]);
 
   // Automatic inactivity and maximum session locking.
   useEffect(() => {
@@ -781,31 +762,6 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
     };
   }, [checkSession, lockInternal]);
 
-  // Cross-tab manual lock and logout synchronization.
-  useEffect(() => {
-    if (!uid || typeof BroadcastChannel === "undefined") {
-      return;
-    }
-
-    const channel = new BroadcastChannel(
-      VAULT_SECURITY_CONFIG.BROADCAST_CHANNEL_NAME,
-    );
-
-    channelRef.current = channel;
-
-    channel.onmessage = (event) => {
-      if (event.data?.type === "LOCK_VAULT" && event.data?.uid === uid) {
-        lockInternal("remote-lock");
-      }
-    };
-
-    return () => {
-      channel.close();
-
-      channelRef.current = null;
-    };
-  }, [uid, lockInternal]);
-
   const value = useMemo<VaultContextType>(
   () => ({
     isUnlocked,
@@ -867,10 +823,10 @@ const VaultSessionProvider = ({ children }: VaultProviderProps) => {
 // Remount the entire vault session whenever
 // the authenticated account changes.
 export const VaultProvider = ({ children }: VaultProviderProps) => {
-  const { user } = useAuth();
+  const { user, generation } = useAuth();
 
   return (
-    <VaultSessionProvider key={user?.uid ?? "anonymous"}>
+    <VaultSessionProvider key={user ? generation : "anonymous"}>
       {children}
     </VaultSessionProvider>
   );

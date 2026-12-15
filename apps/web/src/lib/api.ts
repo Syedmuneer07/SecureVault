@@ -1,3 +1,4 @@
+import { authSession } from "./security/authSession";
 import { auth } from "./firebase/auth";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -25,26 +26,26 @@ export const apiRequest = async (
   options: RequestInit = {},
   expectedUid?: string
 ) => {
-  await auth.authStateReady();
-
+  const generation = authSession.generation;
   const user = auth.currentUser;
-
-  if (!user) {
+  if (!user || (expectedUid !== undefined && user.uid !== expectedUid)) {
     throw new Error("Authentication required");
   }
 
-  if (
-    expectedUid &&
-    user.uid !== expectedUid
-  ) {
-    throw new Error("Account session changed");
-  }
+  const signal = options.signal
+    ? AbortSignal.any([authSession.signal, options.signal])
+    : authSession.signal;
+  const check = () => {
+    signal.throwIfAborted();
+    if (!authSession.matches(auth.currentUser, generation)) {
+      throw new DOMException("Account session changed", "AbortError");
+    }
+  };
 
+  // Only the Firebase observer can establish a request generation.
+  check();
   const token = await user.getIdToken();
-
-  if (auth.currentUser?.uid !== user.uid) {
-    throw new Error("Account session changed");
-  }
+  check();
 
   const headers = new Headers(options.headers);
 
@@ -57,18 +58,19 @@ export const apiRequest = async (
     `${BASE_URL}${endpoint}`,
     {
       ...options,
+      signal,
       headers,
       cache: "no-store",
     }
   );
 
-  if (auth.currentUser?.uid !== user.uid) {
-    throw new Error("Account session changed");
-  }
+  check();
 
   const data = await response
     .json()
     .catch(() => null);
+
+  check();
 
   if (!response.ok) {
     throw new ApiError(
