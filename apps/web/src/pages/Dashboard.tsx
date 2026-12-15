@@ -1,327 +1,88 @@
-import { Link as RouteLink } from "react-router-dom";
-import { useState } from "react";
-
-import {
-  ShieldCheck,
-  LockKeyhole,
-  Unlock,
-  FolderLock,
-  KeyRound,
-  Link,
-  LogOut,
-  CheckCircle2,
-} from "lucide-react";
-
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, ArrowRight, FolderClosed, HardDrive, KeyRound, Link2, Plus, Upload, Dices, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useVault } from "../context/VaultContext";
-import SensitiveResourceTest from
-  "../Components/SensitiveResourceTest";
-import {
-  encryptFile,
-  decryptFile,
-} from "../lib/crypto/fileEncryption";
+import { useStorage } from "../Components/AppShell";
+import { useSensitiveResources } from "../hooks/useSensitiveResources";
+import { Empty, FileIcon, PageHeader, Skeleton } from "../Components/UI";
+import { operation } from "../lib/crypto/documents";
+import { size } from "../lib/display";
+import { summarize } from "../services/overview.service";
+import { VAULT_SECURITY_CONFIG as policy } from "../config/vault.config";
 
-import { bytesToText } from "../lib/crypto/encoding";
+const sections = [
+  ["documents", "Documents", FolderClosed, "cyan"],
+  ["links", "Saved links", Link2, "violet"],
+  ["credentials", "Credentials", KeyRound, "mint"],
+] as const;
+const shortcuts = [
+  ["/documents", "Upload document", Upload, "upload"],
+  ["/links", "Save a link", Link2, "add"],
+  ["/credentials", "Add credentials", Plus, "add"],
+  ["/credentials", "Password generator", Dices, "generate"],
+] as const;
+type Stats = Record<string, Awaited<ReturnType<typeof summarize>>>;
 
-import {
-  VAULT_SECURITY_CONFIG,
-} from "../config/vault.config";
-
-import {
-  clearSensitiveBuffer,
-  isCryptoCancellationError,
-} from "../lib/crypto/cancellation";
-
-import type {
-  CryptoOperationOptions,
-} from "../lib/crypto/cancellation";
-
-import "../styles/dashboard.css";
-
-const Dashboard = () => {
+export default function Dashboard() {
   const { user } = useAuth();
+  const { usage } = useStorage();
+  const { acquireSessionLease } = useVault();
+  const { getResourceManager } = useSensitiveResources();
+  const [data, setData] = useState<Stats>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const op = operation(acquireSessionLease(), controller.signal);
+    const cleanup = getResourceManager().registerCleanup(() => {
+      controller.abort();
+      setData(undefined);
+    });
+    setFailed(false);
+    void Promise.all(sections.map(async ([path]) => [path, await summarize(path, op)] as const))
+      .then(results => { op.check(); setData(Object.fromEntries(results)); })
+      .catch(() => { if (!op.signal.aborted) { controller.abort(); setFailed(true); } });
+    return cleanup.dispose;
+  }, [acquireSessionLease, getResourceManager, retry]);
 
-  const {
-    isUnlocked,
-    lock,
-    logout,
-    acquireSessionLease,
-  } = useVault();
-
-  const [testResult, setTestResult] = useState("");
-
-  const [error, setError] = useState("");
-
-  const [testing, setTesting] = useState(false);
-
-  const [signingOut, setSigningOut] = useState(false);
-
-  // Development-only encryption test.
-  // No actual user data is involved.
-  const testVaultEncryption = async () => {
-  if (
-    !import.meta.env.DEV ||
-    !user ||
-    testing
-  ) {
-    return;
-  }
-
-  setTesting(true);
-
-  setError("");
-
-  setTestResult("");
-
-  let decrypted: ArrayBuffer | null = null;
-
-  try {
-    // Acquire a lease for the current session.
-    const lease = acquireSessionLease();
-
-    lease.assertValid();
-
-    // Connect the session to cryptographic cancellation.
-    const options: CryptoOperationOptions = {
-      signal: lease.signal,
-
-      assertValid: lease.assertValid,
-    };
-
-    const originalText =
-      "SecureVault encryption session test";
-
-    const documentId = crypto.randomUUID();
-
-    const file = new File(
-      [originalText],
-      "vault-test.txt",
-      {
-        type: "text/plain",
-      }
-    );
-
-    // Encrypt with cancellation support.
-    const encrypted = await encryptFile(
-      file,
-      lease.getKey(),
-      lease.uid,
-      documentId,
-      options
-    );
-
-    lease.assertValid();
-
-    // Decrypt with cancellation support.
-    decrypted = await decryptFile(
-      encrypted,
-      lease.getKey(),
-      lease.uid,
-      documentId,
-      options
-    );
-
-    lease.assertValid();
-
-    const result = bytesToText(
-      new Uint8Array(decrypted)
-    );
-
-    if (result !== originalText) {
-      throw new Error(
-        "Decrypted content does not match."
-      );
-    }
-
-    lease.assertValid();
-
-    setTestResult(
-      "Session-bound encryption and cancellation checks successful."
-    );
-  } catch (error) {
-    if (isCryptoCancellationError(error)) {
-      // Cancellation is expected when locking
-      // or signing out of the vault.
-      return;
-    }
-
-    setError(
-      "Unable to complete the encryption test."
-    );
-  } finally {
-    clearSensitiveBuffer(decrypted);
-
-    setTesting(false);
-  }
-};
-
-  
-  const handleLogout = async () => {
-    setSigningOut(true);
-    setError("");
-
-    try {
-      await logout();
-    } catch {
-      setError("Unable to sign out.");
-    } finally {
-      setSigningOut(false);
-    }
-  };
-
-  const modules = [
-    {
-      title: "Documents",
-      description:
-        "Store and manage encrypted documents.",
-      icon: FolderLock,
-      path: "/documents",
-    },
-    {
-      title: "Important Links",
-      description:
-        "Organize your important websites.",
-      icon: Link,
-      path: "/links",
-    },
-    {
-      title: "Password Vault",
-      description:
-        "Manage your encrypted credentials.",
-      icon: KeyRound,
-      path: "/credentials",
-    },
-  ];
-
-  return (
-    <main className="secure-dashboard">
-      <header className="dashboard-header">
-        <div className="dashboard-brand">
-          <ShieldCheck size={32} />
-
-          <h1>SecureVault</h1>
-        </div>
-
-        <div className="dashboard-actions">
-          <button
-            className="dashboard-lock-button"
-            onClick={lock}
-          >
-            <LockKeyhole size={18} />
-
-            Lock vault
-          </button>
-
-          <button
-            className="dashboard-logout-button"
-            onClick={handleLogout}
-            disabled={signingOut}
-          >
-            <LogOut size={18} />
-
-            {signingOut ? "Logging out..." : "Logout"}
-          </button>
-        </div>
-      </header>
-
-      <section className="dashboard-content">
-        <div className="dashboard-welcome">
-          <h2>Welcome to your vault</h2>
-
-          <p>{user?.email}</p>
-        </div>
-
-        <div className="dashboard-session-card">
-          <div className="dashboard-session-icon">
-            <Unlock size={26} />
-          </div>
-
-          <div>
-            <h3>
-              {isUnlocked
-                ? "Vault unlocked"
-                : "Vault locked"}
-            </h3>
-
-            <p>
-              Automatically locks after{" "}
-              {VAULT_SECURITY_CONFIG.INACTIVITY_TIMEOUT_MS /
-                60000}{" "}
-              minutes of inactivity.
-            </p>
-          </div>
-        </div>
-
-        <div className="dashboard-grid">
-          {modules.map((module) => {
-            const Icon = module.icon;
-
-            return (
-              <article
-                key={module.title}
-                className="dashboard-module"
-              >
-                <div className="dashboard-module-icon">
-                  <Icon size={28} />
-                </div>
-
-                <h3>{module.title}</h3>
-
-                <p>{module.description}</p>
-
-                <RouteLink className="dashboard-coming-soon" to={module.path}>
-                  Open {module.title} &rarr;
-                </RouteLink>
-              </article>
-            );
-          })}
-        </div>
-
-        {error && (
-          <div
-            className="vault-error"
-            role="alert"
-          >
-            {error}
-          </div>
-        )}
-
-        {import.meta.env.DEV && (
-          <section className="dashboard-test">
-            <h3>Development encryption test</h3>
-
-            <p>
-              Verify session-bound encryption and
-              decryption using temporary test data.
-            </p>
-
-            <button
-              className="vault-primary-button"
-              onClick={testVaultEncryption}
-              disabled={testing || !isUnlocked}
-            >
-              {testing
-                ? "Testing encryption..."
-                : "Test vault encryption"}
-            </button>
-
-            {testResult && (
-              <div className="dashboard-test-success">
-                <CheckCircle2 size={20} />
-
-                {testResult}
-              </div>
-            )}
-          </section>
-        )}
-                {/* Step 9E.2D - Sensitive resource verification */}
-        {import.meta.env.DEV && (
-          <SensitiveResourceTest />
-        )}
-
+  const name = user?.displayName || user?.email?.split("@")[0];
+  return <>
+    <PageHeader title={name ? "Welcome back, " + name : "Welcome back"} text="Here’s what’s in your vault."/>
+    {failed && <div className="panel between" role="alert">Could not load your overview.
+      <button onClick={() => setRetry(retry + 1)}>Retry</button></div>}
+    <div className="stats">
+      {sections.map(([path, label, Icon, color]) => <Link key={path} to={"/" + path} className="stat panel">
+        <div className="between"><span className={"tile " + color}><Icon size={21}/></span><ArrowUpRight size={17}/></div>
+        <strong>{data ? data[path].count : "—"}</strong><span>{label}</span>
+      </Link>)}
+      <Link to="/settings" className="stat panel">
+        <div className="between"><span className="tile amber"><HardDrive size={21}/></span><ArrowUpRight size={17}/></div>
+        <strong>{usage ? size(usage.used) : "—"}</strong>
+        <span>{usage ? "Used of " + size(usage.quota) : "Storage used"}</span>
+      </Link>
+    </div>
+    <div className="overview">
+      <section className="panel recent">
+        <div className="between"><h2>Recent documents</h2><Link to="/documents">View all <ArrowRight size={15}/></Link></div>
+        {!data && !failed && <Skeleton/>}
+        {data?.documents.skipped && <p role="alert">Some document names could not be verified.</p>}
+        {data?.documents.count === 0 && <Empty>Upload a PDF or JPEG to see it here.</Empty>}
+        {data?.documents.recent.map(row => <div key={row.id} className="recent-row">
+          <FileIcon mime={row.mime}/><div><strong>{row.name}</strong><small>{size(row.plaintextSize)}</small></div>
+          <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleDateString(undefined,{month:"short", day:"numeric", year:"numeric"})}</time>
+        </div>)}
       </section>
-    </main>
-  );
-};
-
-export default Dashboard;
+      <div className="stack">
+        <section className="panel shortcuts"><h2>Quick actions</h2>
+          {shortcuts.map(([path, label, Icon, action]) => <Link key={label} to={path} state={{ action }}>
+            <Icon size={18}/>{label}<ArrowRight size={16}/>
+          </Link>)}
+        </section>
+        <section className="panel session"><ShieldCheck size={22}/><div><strong>Vault unlocked</strong>
+          <p>Locks after {policy.INACTIVITY_TIMEOUT_MS / 60000} minutes of inactivity or when you hide this tab.</p></div>
+        </section>
+      </div>
+    </div>
+  </>;
+}

@@ -1,36 +1,36 @@
-﻿import { useState } from "react";
+﻿import { lazy, Suspense, useState } from "react";
 import { defaults, generatePassword } from "../lib/passwordGenerator";
-import { evaluatePassword } from "../lib/passwordStrength";
+const Strength = lazy(() => import("./PasswordStrength"));
 
 const choices = [
   ["upper", "Uppercase"], ["lower", "Lowercase"], ["digits", "Numbers"],
   ["symbols", "Special characters"], ["exclude", "Exclude ambiguous characters"],
 ] as const;
-const labels = ["Very weak", "Weak", "Fair", "Strong", "Very strong"];
 
 interface Props {
+  generator?: boolean;
   value: string;
   shown: boolean;
   toggle: () => void;
   change: (value: string) => void;
 }
 
-export default function CredentialPassword({ value, shown, toggle, change }: Props) {
+export default function CredentialPassword({ value, shown, toggle, change, generator }: Props) {
   const [settings, setSettings] = useState(defaults);
   const [error, setError] = useState("");
   return <>
     <label>Password
-      <input type={shown ? "text" : "password"} autoComplete="new-password" required
+      <input type={shown ? "text" : "password"} autoComplete="new-password" required={!generator} readOnly={generator}
         spellCheck={false} autoCapitalize="none" value={value} onChange={e => change(e.target.value)}/>
     </label>
-    <div className="record-actions">
+    <div className="actions">
       <button type="button" onClick={toggle}>{shown ? "Hide" : "Reveal"} password</button>
-      {value && <small>Strength estimate · {labels[evaluatePassword(value).score]}</small>}
     </div>
-    <details>
+    {value && <Suspense fallback={<small>Checking strength...</small>}><Strength master={false} password={value}/></Suspense>}
+    <details open={generator}>
       <summary>Password generator</summary>
       <label>Length (12–128)
-        <input type="number" min={12} max={128} value={settings.length || ""}
+        <input type="number" inputMode="numeric" min={12} max={128} value={settings.length || ""}
           onChange={e => setSettings({ ...settings, length: Number(e.target.value) })}/>
       </label>
       {choices.map(([name, label]) => <label key={name} className="check">

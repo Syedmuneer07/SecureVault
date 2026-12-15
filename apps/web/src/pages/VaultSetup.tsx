@@ -1,3 +1,4 @@
+import { Brand } from "../Components/UI";
 import { authSession } from "../lib/security/authSession";
 import { useEffect, useRef, useState } from "react";
 
@@ -6,7 +7,7 @@ import type { FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 
 import {
-  ShieldCheck,
+
   Eye,
   EyeOff,
   KeyRound,
@@ -474,11 +475,8 @@ const VaultSetup = () => {
     <main className="vault-setup-page">
       <section className="vault-setup-card">
         <header className="vault-setup-header">
-          <ShieldCheck size={44} />
-
-          <h1>SecureVault</h1>
-
-          <p>Your private digital vault</p>
+          <Brand/>
+          <p>Your digital life. Privately secured.</p>
         </header>
 
         <div className="vault-steps">

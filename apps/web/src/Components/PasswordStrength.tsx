@@ -7,6 +7,7 @@ import {
 
 interface PasswordStrengthProps {
   password: string;
+  master?: boolean;
   userInputs?: string[];
 }
 
@@ -29,6 +30,7 @@ const COLORS = [
 const PasswordStrength = ({
   password,
   userInputs = [],
+  master = true,
 }: PasswordStrengthProps) => {
   const result = useMemo(
     () => evaluatePassword(password, userInputs),
@@ -52,17 +54,17 @@ const PasswordStrength = ({
               backgroundColor:
                 index <= score
                   ? COLORS[score]
-                  : "#334155",
+                  : "var(--line)",
             }}
           />
         ))}
       </div>
 
-      <p style={{ color: COLORS[score] }}>
+      <p>
         Password strength: {LABELS[score]}
       </p>
 
-      {password.length <
+      {master && password.length <
         MIN_MASTER_PASSWORD_LENGTH && (
         <small>
           At least 16 characters required.

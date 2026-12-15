@@ -1,91 +1,106 @@
-* {
-  box-sizing: border-box;
+:root {
+  color-scheme: dark;
+  --bg:#0b1120; --surface:#111827; --raised:#1e293b; --accent:#22d3ee; --ink:#f8fafc;
+  --muted:#94a3b8; --line:#334155; --success:#22c55e; --warning:#f59e0b; --danger:#ef4444;
+  --action:#082f49; --bad:#fda4af; --ok:#6ee7b7; --gold:#fcd34d; --purple:#c4b5fd;
+  --control:#64748b;
+  --shadow:0 6px 24px #0307121f;
+  font: 15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg:#f4f7fb; --surface:#ffffff; --raised:#edf2f7; --accent:#006b80; --ink:#102034;
+  --muted:#506176; --line:#cbd5e1; --action:#ffffff; --bad:#b42338; --ok:#08734b;
+  --gold:#925200; --purple:#6d35bd; --shadow:0 5px 20px #33415508;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink) }
+body:has(dialog[open]) { overflow:hidden }
+h1,h2,h3,p { margin:0; overflow-wrap:anywhere }
+h1,h2,h3,.brand { letter-spacing:-.035em; line-height:1.25 }
+h1 { font-size:clamp(1.55rem,3vw,1.9rem) }
+h2 { font-size:1.16rem; font-weight:650 }
+p,small,time { color:var(--muted) }
+p { margin:6px 0; font-size:.94rem }
+small,time { font-size:.84rem }
+a { color:var(--accent); text-decoration:none }
+a:hover { text-decoration:underline }
+svg { flex:none }
+fieldset { min-width:0; margin:0; padding:0; border:0 }
+label { font-size:.92rem; font-weight:550; display:block }
+input,textarea,select,button { font:inherit; font-size:.94rem; margin:0; color:inherit; border:1px solid var(--line); border-radius:9px; min-height:42px; max-width:100% }
+input,select,textarea { border-color:var(--control); background:var(--bg); min-width:0; padding:10px 12px }
+input,textarea { width:100% }
+input::placeholder,textarea::placeholder { color:var(--muted); opacity:1 }
+input[type=checkbox] { width:19px; height:19px; min-height:0; flex:none; accent-color:var(--accent); cursor:pointer }
+textarea { resize:vertical; min-height:84px }
+button,summary { cursor:pointer }
+button,.brand,.actions,.between,.page-head,.check,.tools,.search,.tile { display:flex; align-items:center; gap:10px }
+button { display:inline-flex; justify-content:center; padding:9px 15px; background:var(--surface); font-weight:560; line-height:1.35; transition:background .15s,border-color .15s }
+button:hover:not(:disabled),.quiet:hover { background:var(--raised); border-color:var(--muted) }
+button:disabled { opacity:.55; cursor:not-allowed }
+button.primary,.auth-card button:not(.vault-password-input button),.vault-primary-button { color:var(--action); background:var(--accent); border-color:transparent; font-weight:650 }
+button.primary:hover:not(:disabled),.auth-card button:not(.vault-password-input button):hover:not(:disabled),.vault-primary-button:hover:not(:disabled) { background:color-mix(in srgb,var(--accent) 88%,var(--ink)) }
+button.icon { width:42px; flex:none; padding:0; color:var(--muted); background:transparent; border-color:transparent }
+button[aria-pressed=true],.icon[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,transparent) }
+button.quiet { border-color:transparent; background:transparent; color:var(--muted) }
+button.danger, .error, [role=alert] { color:var(--bad) }
+button.destructive,button.destructive:hover:not(:disabled) { background:#be123c; color:white; border-color:transparent }
+:focus-visible { outline:3px solid var(--accent)!important; outline-offset:3px }
+.actions,.tools,.between,.page-head { flex-wrap:wrap }
+.between,.page-head { justify-content:space-between }
+.page-head { margin-bottom:24px; gap:16px }
+.page-head>div { min-width:0 }
+.page-head p { margin-bottom:0 }
+.search { flex:1 1 220px; min-width:0; position:relative }
+.search svg { position:absolute; left:13px; color:var(--muted) }
+.search input { padding-left:40px; font-weight:400 }
+.tools { margin:20px 0 }
+.tools :is(input,select) { background:var(--surface) }
+.brand { font-size:1.35rem; font-weight:720; color:var(--ink); gap:9px }
+.panel,.modal,.auth-card,.vault-setup-card { background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:22px; min-width:0; box-shadow:var(--shadow); overflow-wrap:anywhere }
+.tile { width:42px; height:42px; justify-content:center; flex:none; color:var(--accent); border-radius:12px; background:color-mix(in srgb,currentColor 11%,transparent) }
+.violet { color:var(--purple) } .mint { color:var(--ok) } .amber { color:var(--gold) } .coral { color:var(--bad) }
+.modal { width:min(540px,94vw); max-height:91dvh; overscroll-behavior:contain; padding:24px; box-shadow:0 18px 70px #02061755 }
+.modal::backdrop { background:#020617b8 }
+.modal>.between { margin-bottom:14px; flex-wrap:nowrap }
+.modal form label,.auth-card label { margin:15px 0 6px }
+.modal label :is(input:not([type=checkbox]),textarea) { display:block; margin-top:6px }
+.modal .actions { margin-top:20px }
+.modal .actions:last-child { justify-content:flex-end }
+.modal .check { display:flex; min-height:36px; margin:8px 0 }
+.modal p[role=alert] { margin:12px 0 }
+.empty,.skeleton { display:grid; gap:12px; padding:40px 12px; text-align:center; color:var(--muted); justify-items:center }
+.skeleton { width:min(100%,900px); margin:auto }
+.skeleton i { width:100%; height:50px; background:var(--raised); border-radius:10px; animation:pulse 1.4s ease infinite alternate }
+@keyframes pulse { to { opacity:.4 } }
+progress { display:block; width:100%; height:7px; border:none; border-radius:8px; overflow:hidden; background:var(--line); accent-color:var(--accent) }
+progress::-webkit-progress-bar { background:var(--line) }
+progress::-webkit-progress-value { background:var(--accent); border-radius:8px }
+.auth-container,.vault-setup-page { min-height:100dvh; display:grid; place-items:center; padding:24px 16px; background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 65%) }
+.auth-card { width:min(100%,428px); padding:34px }
+.auth-card .brand,.vault-setup-header .brand { justify-content:center; font-size:1.55rem }
+.auth-card h1,.auth-card h2 { margin:26px 0 6px; font-size:1.45rem }
+.auth-card p { text-align:center }
+.auth-card button:not(.vault-password-input button) { margin:22px 0 12px; width:100% }
+.vault-password-input { position:relative }
+.vault-password-input input { padding-right:48px }
+.vault-password-input button { position:absolute; top:50%; transform:translateY(-50%); right:3px; color:var(--muted); border:none; background:transparent; width:40px; padding:0 }
+@media(max-width:680px) {
+  input,select,textarea { font-size:16px }
+  button,button.icon { min-height:44px }
+  button.icon { width:44px }
+  .tools .search { flex-basis:100% }
+  .panel,.modal { padding:16px }
+  .auth-card { padding:24px }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
 }
 
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #0f172a;
-  color: #f8fafc;
-}
-
-.auth-container {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-.auth-card {
-  width: 100%;
-  max-width: 400px;
-  padding: 32px;
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 16px;
-}
-
-.auth-card h1 {
-  color: #38bdf8;
-  text-align: center;
-}
-
-.auth-card h2 {
-  text-align: center;
-  margin-bottom: 24px;
-}
-
-input {
-  width: 100%;
-  padding: 14px;
-  margin-bottom: 16px;
-  border: 1px solid #475569;
-  border-radius: 8px;
-  background: #0f172a;
-  color: white;
-  font-size: 15px;
-}
-
-button {
-  width: 100%;
-  padding: 13px;
-  margin-bottom: 12px;
-  border: none;
-  border-radius: 8px;
-  background: #0284c7;
-  color: white;
-  cursor: pointer;
-  font-size: 15px;
-}
-
-button:hover {
-  background: #0369a1;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-a {
-  color: #38bdf8;
-}
-
-.error {
-  color: #fca5a5;
-  font-size: 14px;
-}
-
-.dashboard {
-  max-width: 800px;
-  margin: 40px auto;
-  padding: 24px;
-}
-
-pre {
-  padding: 16px;
-  background: #1e293b;
-  border-radius: 8px;
-  overflow-x: auto;
-}
+.strength-bars { display:flex; gap:5px; margin-top:12px }
+.strength-bar { flex:1; height:5px; border-radius:4px }
+.password-strength small { display:block }
+.vault-warning p,.vault-info p { color:inherit }
+.vault-setup-page .vault-setup-card input:not([type=checkbox]) { border-color:var(--control) }
+.vault-setup-page .vault-step:not(.active) span { background:var(--raised) }

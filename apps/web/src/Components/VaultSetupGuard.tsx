@@ -1,3 +1,4 @@
+import { Skeleton } from "./UI";
 import {
     useEffect,
     useState,
@@ -82,7 +83,7 @@ import {
       status === "loading" ||
       checkedUid !== uid
     ) {
-      return <p>Checking vault status...</p>;
+      return <Skeleton/>;
     }
   
     if (status === "error") {

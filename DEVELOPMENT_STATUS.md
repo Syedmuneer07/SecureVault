@@ -1,5 +1,19 @@
 ﻿# SecureVault development status
 
+## Current checkpoint — Step 14 complete
+
+Implementation and live browser verification are complete for Step 14. The last automated run passed 264 frontend tests and 40 backend tests (304 total). Both production builds passed. The main JavaScript bundle decreased by 80.7%.
+
+| User-reported module and UI live checks | Passed |
+| --- | ---: |
+| Step 10 — Documents | 16/16 |
+| Steps 11 and 12 — Important Links and Password Vault | 19/19 |
+| Step 13 — Bulk ZIP downloads | 16/16 |
+| Step 14 — Application UI and UX | 20/20 |
+| **Total** | **71/71** |
+
+Next milestone is Step 15A — Final Security Hardening and Integration Testing.
+
 ## Step 9E.2E — 15 December 2026
 
 Implemented authentication lifecycle and cross-tab locking on top of Step 9E.2D. Browser verification remains open.
@@ -75,7 +89,7 @@ Implemented Important Links and Password Vault through shared protected pages an
 
 Step 11 checkpoint passed 194 web and 38 API tests plus both builds. Final Step 12 checkpoint passed 209 web tests in 15 files and 40 API tests in 3 files, 249 total. Both production builds passed. Existing Vite large main chunk warning remains. Used dummy records, Web Crypto, mocked API and database calls and offline Mongoose draft validation.
 
-The user reports completing all 19 live browser verification checks for Important Links and Password Vault. Advanced backend checks for concurrent updates, quota enforcement and draft expiration remain pending.
+The user reports all 19 live browser checks passed for Important Links and Password Vault. Advanced backend checks for concurrent updates, quota enforcement and draft expiration remain pending.
 
 ## Step 13 - Secure bulk ZIP downloads
 
@@ -103,4 +117,38 @@ The user reports all 16 Step 13 live browser checks passed, including all 9 func
 
 Advanced backend integration checks, browser memory profiling and formal security auditing remain pending.
 
-Next milestone is Step 14 UI improvements, pending instruction.
+## Step 14 - Application UI and UX
+
+Implemented a guarded application shell, collapsible sidebar, mobile drawer, overview, document list/grid, link and credential libraries, favourites, settings and branded authentication flows. The original shield logo, dark/light/system themes, Lucide icons and system font stack use local assets. Only the appearance preference is newly persisted. No new dependencies, backend changes, vault configuration changes or encryption format changes.
+
+The overview uses existing authenticated cursor pages for counts. It opens metadata for at most five recent documents and never decrypts credential passwords. Large accounts require multiple requests. Account password registration still checks eight characters locally. Its previous error incorrectly said twelve. Master password validation and recovery confirmation are unchanged.
+
+### Files under apps/web
+
+- Added src/Components/{AppShell,UI,UI.test}.tsx, src/context/Theme.tsx, src/lib/{display,display.test}.ts, src/pages/Settings.tsx and src/services/overview.service{,.test}.ts.
+- Updated index.html, public/favicon.svg, src/{App.tsx,main.tsx,index.css}, src/Components/{CredentialPassword,PasswordStrength,ProtectedRoute,VaultSetupGuard}.tsx, src/pages/{Dashboard,Documents,Login,Records,Register,VaultSetup,VaultUnlock}.tsx, src/services/document.service.ts and src/styles/{dashboard,documents,records,vault-setup,vault-unlock}.css.
+
+### Verification
+
+- Final run passed 264 frontend tests across 20 files and 40 backend tests across 3 files, 304 total. Both production builds passed. Added 13 tests for sorting, formatting, preferences, accessible markup, text contrast, pagination, minimal decryption and cancellation.
+- Vite main JavaScript decreased from 2,140.78 kB (946.38 kB gzip) at Step 13 to 412.59 kB (129.23 kB gzip). The full password strength dictionaries now load separately when required. Vite still warns about this lazy chunk at 1,707.35 kB (811.59 kB gzip). ZIP orchestration also loads on demand. No change to warning thresholds.
+- Local headless Chrome with mocked authentication and service fixtures checked ten routes at 1440, 820, 390 and 320 CSS pixels. No page overflow was detected. Checked long names, document grid, editor focus after fixing an initial focus issue, mobile drawer Escape, reduced motion, appearance switching, dashboard shortcuts and 24-character password generation. This was a local layout check, not a live Firebase, Atlas or R2 integration run.
+
+### User-reported live verification
+
+All 20 Step 14 browser checks passed. Navigation and appearance passed 6/6, vault functionality passed 8/8, and security regression passed 6/6.
+
+The user verified document management, bulk ZIP downloads, Important Links, Password Vault, favourites and settings in the redesigned interface. Registration, recovery, cross-tab locking, logout, account isolation and protected route enforcement also passed.
+
+### Pending verification
+
+Advanced backend integration testing, physical mobile-device verification, browser memory profiling and formal security auditing remain pending. Screen-reader and zoom checks on target devices also remain open.
+
+## Step 15A — Final Security Hardening and Integration Testing
+
+Planned work only. Implementation has not started.
+
+- Review environment validation, trusted CORS origins, security headers, rate limits, error responses and sensitive logging.
+- Test account isolation, session invalidation and failed sign-out recovery with disposable accounts.
+- Exercise concurrent uploads, quota contention, staging replay, failed deletion retries, orphan cleanup, stale record edits and draft expiry in an isolated test environment.
+- Rerun both test suites and production builds. Record integration evidence separately from automated and user-reported checks.

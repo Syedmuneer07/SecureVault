@@ -1,3 +1,4 @@
+import { Brand, PasswordInput, Skeleton } from "../Components/UI";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
@@ -26,7 +27,7 @@ const Login = () => {
     }
   };
 
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <Skeleton/>;
   
   // Handle MongoDB synchronization failure
   if (syncError) {
@@ -57,33 +58,17 @@ const Login = () => {
   return (
     <div className="auth-container">
       <form className="auth-card" onSubmit={handleLogin}>
-        <h1>SecureVault</h1>
-        <h2>Welcome Back</h2>
-
-        {error && <p className="error">{error}</p>}
-
-        <input
-          type="email"
-          placeholder="Email address"
-          aria-label="Email address"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-
-        <input
-          type="password"
-          placeholder="Password"
-          aria-label="Password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+        <Brand/>
+        <p>Your digital life. Privately secured.</p>
+        <h1>Welcome back</h1>
+        {error && <p role="alert">{error}</p>}
+        <label htmlFor="email">Email address</label>
+        <input type="email" id="email" autoComplete="email" placeholder="you@example.com"
+          value={email} onChange={e => setEmail(e.target.value)} required/>
+        <PasswordInput label="Account password" value={password} change={setPassword}/>
 
         <button disabled={submitting}>
-          {submitting ? "Logging in..." : "Login"}
+          {submitting ? "Logging in..." : "Sign in"}
         </button>
 
         <p>

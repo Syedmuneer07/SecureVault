@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, CloudUpload, FileText, LockKeyhole, RefreshCw } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { CloudUpload, LayoutGrid, List, RefreshCw, Download, Pencil, Trash2, Eye, FileArchive } from "lucide-react";
 import { useVault } from "../context/VaultContext";
 import { useSensitiveResources } from "../hooks/useSensitiveResources";
 import { operation, download, FileError, type Operation } from "../lib/crypto/documents";
@@ -8,17 +8,27 @@ import type { SecurePreview } from "../lib/security/securePreview";
 import { ApiError } from "../lib/api";
 import * as docs from "../services/document.service";
 import { archiveLimits, eligible, selection, validateArchive } from "../lib/archive";
-import { downloadArchive, type ArchiveProgress } from "../services/archive.service";
+import type { ArchiveProgress } from "../services/archive.service";
 import "../styles/documents.css";
 
-const size = (n: number) => n < 1024 ? n + " B" : n < 1048576
-  ? Math.ceil(n / 1024) + " KiB" : (n / 1048576).toFixed(1) + " MiB";
+import { ConfirmDelete, Dialog, Empty, FileIcon, PageHeader, SearchInput, Skeleton, StorageIndicator } from "../Components/UI";
+import { useStorage } from "../Components/AppShell";
+import { size, sorted, sortOptions } from "../lib/display";
 
 export default function Documents() {
-  const { acquireSessionLease, lock, logout } = useVault();
+  const { acquireSessionLease } = useVault();
   const { getResourceManager } = useSensitiveResources();
   const [rows, setRows] = useState<docs.Row[]>([]);
-  const [usage, setUsage] = useState<docs.Usage>();
+  const { usage, setUsage } = useStorage();
+  const [deleting, setDeleting] = useState<docs.Row>();
+  const [sort, setSort] = useState("newest");
+  const [grid, setGrid] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [uploadDialog, setUploadDialog] = useState(location.state?.action === "upload");
+  useEffect(() => {
+    if (location.state?.action === "upload") navigate("/documents", { replace: true, state: null });
+  }, [location,navigate]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState("General");
@@ -32,10 +42,13 @@ export default function Documents() {
   const [editing, setEditing] = useState<docs.Row>();
   const controller = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+
 
   async function refresh(op: Operation) {
-    const data = await docs.load(op);
+    const data = await docs.load(op).catch(error => {
+      if (!op.signal.aborted) setUsage(null);
+      throw error;
+    });
     op.check();
     setRows(data.rows);
     setSelected(new Set());
@@ -84,6 +97,7 @@ export default function Documents() {
       setBusy("");
       setError("");
       setEditing(undefined);
+      setDeleting(undefined);
       setPreview(undefined);
       setSearch("");
       setCategory("General");
@@ -91,14 +105,13 @@ export default function Documents() {
     });
     void run("Loading documents…", refresh);
     return cleanup.dispose;
-  }, [getResourceManager, acquireSessionLease]);
+  }, [getResourceManager, acquireSessionLease, setUsage]);
 
-  useEffect(() => {
-    if (preview && !preview.isDisposed()) dialog.current?.showModal();
-  }, [preview]);
+
 
   function upload(file?: File) {
-    if (!file) return;
+    if (!file || controller.current) return;
+    setUploadDialog(false);
     void run("Checking file…", async op => {
       await docs.upload(file, category.trim() || "General", op, setBusy);
       op.check();
@@ -110,7 +123,10 @@ export default function Documents() {
 
   function open(row: docs.Row, save: boolean) {
     void run("Decrypting…", async op => {
-      const result = await docs.retrieve(row, op, getResourceManager());
+      const result = await docs.retrieve(row, op, getResourceManager(), percent => {
+        op.check();
+        setBusy(percent === 100 ? "Decrypting..." : "Downloading " + percent + "%");
+      });
       try {
         op.check();
         if (save) download(result, row.name, op);
@@ -123,8 +139,8 @@ export default function Documents() {
   }
 
   const categories = [...new Set(rows.map(row => row.category))].sort();
-  const visible = rows.filter(row => (!filter || row.category === filter) &&
-    (row.name + " " + row.category).toLowerCase().includes(search.trim().toLowerCase()));
+  const visible = sorted(rows.filter(row => (!filter || row.category === filter) &&
+    (row.name + " " + row.category).toLowerCase().includes(search.trim().toLowerCase())), sort);
 
   const chosen = visible.filter(row => selected.has(row.id));
   const totalBytes = chosen.reduce((total, row) => total + row.plaintextSize, 0);
@@ -137,6 +153,8 @@ export default function Documents() {
 
   function saveZip() {
     void run("Preparing ZIP", async op => {
+      const { downloadArchive } = await import("../services/archive.service");
+      op.check();
       await downloadArchive(chosen, op, getResourceManager(), setProgress);
       op.check();
       setSelected(new Set());
@@ -144,24 +162,7 @@ export default function Documents() {
     }, "zip");
   }
 
-  return <div className="secure-dashboard documents">
-    <header className="dashboard-header">
-      <Link to="/dashboard"><ArrowLeft size={18}/> Dashboard</Link>
-      <div className="dashboard-actions">
-        <button onClick={lock}><LockKeyhole size={16}/> Lock vault</button>
-        <button onClick={() => void logout()}>Logout</button>
-      </div>
-    </header>
-    <main className="dashboard-content">
-      <div className="doc-heading">
-        <div><h1>Documents</h1><p>Files and names are encrypted on this device.</p></div>
-        {usage && <div className="doc-storage">
-          <strong>{size(usage.used)} of {size(usage.quota)}</strong>
-          <progress value={usage.used + usage.reserved} max={usage.quota} aria-label="Storage including reservations"/>
-          {size(usage.reserved)} reserved for uploads
-        </div>}
-      </div>
-      <section className="doc-drop" onDragOver={event => event.preventDefault()} onDrop={event => {
+  const dropZone = <section className="doc-drop" onDragOver={event => event.preventDefault()} onDrop={event => {
         event.preventDefault();
         if (busy) return;
         if (event.dataTransfer.files.length !== 1) setError("Drop one file at a time.");
@@ -170,7 +171,7 @@ export default function Documents() {
         <CloudUpload size={34}/>
         <div><strong>Drop a file here</strong><p>PDF or JPEG · Up to 25 MiB</p></div>
         <label>Upload category
-          <input value={category} maxLength={60} disabled={!!busy} list="categories" onChange={e => setCategory(e.target.value)}/>
+          <input autoComplete="off" spellCheck={false} value={category} maxLength={60} disabled={!!busy} list="categories" onChange={e => setCategory(e.target.value)}/>
         </label>
         <datalist id="categories">{categories.map(c => <option value={c} key={c}/>)}</datalist>
         <input type="file" hidden ref={picker} accept=".pdf,.jpg,.jpeg" onChange={e => {
@@ -178,28 +179,41 @@ export default function Documents() {
           e.target.value = "";
         }}/>
         <button className="primary" disabled={!!busy} onClick={() => picker.current?.click()}>Choose file</button>
-      </section>
+      </section>;
+
+  return <div className="documents">
+      <PageHeader title="Documents" text="Upload, preview and download files encrypted on this device.">
+        <StorageIndicator usage={usage}/>
+      </PageHeader>
+      {uploadDialog ? <Dialog title="Upload document" close={() => setUploadDialog(false)}>{dropZone}</Dialog> : dropZone}
       <div className="doc-status" role="status">{progress ? null : busy || notice}
         {uploading && <button onClick={() => controller.current?.abort()}>Cancel upload</button>}
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="doc-tools">
-        <input type="search" disabled={!!busy} placeholder="Search documents" aria-label="Search documents" value={search} onChange={e => { choose(new Set()); setSearch(e.target.value); }}/>
+      <div className="tools">
+        <SearchInput label="Search documents" disabled={!!busy} value={search} change={value => { choose(new Set()); setSearch(value); }}/>
         <select disabled={!!busy} aria-label="Filter by category" value={filter} onChange={e => { choose(new Set()); setFilter(e.target.value); }}>
           <option value="">All categories</option>
           {categories.map(c => <option key={c}>{c}</option>)}
         </select>
-        <button disabled={!!busy} onClick={() => void run("Refreshing…", refresh)}><RefreshCw size={16}/> Refresh</button>
+        <select aria-label="Sort documents" value={sort} disabled={!!busy} onChange={event => setSort(event.target.value)}>
+          {Object.entries(sortOptions).map(([value,label]) => <option value={value} key={value}>{label}</option>)}
+        </select>
+        <div className="actions">
+          <button className="icon" aria-label="List view" title="List view" aria-pressed={!grid} onClick={() => setGrid(false)}><List size={19}/></button>
+          <button className="icon" aria-label="Grid view" title="Grid view" aria-pressed={grid} onClick={() => setGrid(true)}><LayoutGrid size={18}/></button>
+          <button className="icon" aria-label="Refresh documents" title="Refresh" disabled={!!busy} onClick={() => void run("Refreshing...", refresh)}><RefreshCw size={17}/></button>
+        </div>
       </div>
       {!!rows.length && <section className="doc-bulk" aria-label="Bulk download">
         <div className="doc-bulk-tools">
           <strong>{chosen.length} selected &middot; {size(totalBytes)}</strong>
           <button disabled={frozen || !visible.some(eligible)} onClick={() => choose(selection(visible))}>Select all visible</button>
           <button disabled={frozen || !chosen.length} onClick={() => choose(new Set())}>Clear selection</button>
-          <button className="primary" disabled={frozen || !!issue} onClick={saveZip}>Download ZIP</button>
+          <button className="primary" disabled={frozen || !!issue} onClick={saveZip}><FileArchive size={17}/>Download ZIP</button>
         </div>
-        <p>Up to {archiveLimits.count} files and {archiveLimits.total / 1048576} MiB total. Changing filters clears your selection.</p>
-        <p className="doc-warning">This ZIP contains unencrypted documents. Downloaded copies are outside SecureVault's protection.</p>
+        {!!chosen.length && <><p>Up to {archiveLimits.count} files and {archiveLimits.total / 1048576} MiB total. Changing filters clears your selection.</p>
+        <p className="doc-warning">This ZIP contains unencrypted documents. Downloaded copies are outside SecureVault's protection.</p></>}
         {!!chosen.length && issue && <p role="alert">{issue}</p>}
         {progress && <div className="doc-bulk-tools">
           <span role="status">{progress.completed} of {progress.total} added &middot; {progress.stage}</span>
@@ -207,59 +221,65 @@ export default function Documents() {
           <button onClick={() => controller.current?.abort()}>Cancel ZIP</button>
         </div>}
       </section>}
-      {!busy && !visible.length && !error && <p className="doc-empty">{rows.length ? "No matching documents." : "Your first upload will appear here."}</p>}
-      {visible.map(row => <article className="doc-row" key={row.id}>
-        <input type="checkbox" aria-label={"Select " + row.name} disabled={frozen || !eligible(row)}
-          checked={selected.has(row.id)} onChange={event => {
-            const ids = new Set(selected);
-            if (event.target.checked) ids.add(row.id);
-            else ids.delete(row.id);
-            choose(ids);
-          }}/>
-        <FileText size={24}/>
-        {editing?.id === row.id ? <form autoComplete="off" onSubmit={event => {
+      {busy && !rows.length && <Skeleton/>}
+      {!busy && !visible.length && !error && <Empty>{rows.length ? "No matching documents." : "Your first upload will appear here."}</Empty>}
+      <div className={grid ? "doc-grid" : "doc-list"}>
+        {visible.map(row => <article className="doc-row panel" key={row.id}>
+          <label className="select-doc">
+            <input type="checkbox" aria-label={"Select " + row.name} disabled={frozen || !eligible(row)}
+              checked={selected.has(row.id)} onChange={event => {
+                const ids = new Set(selected);
+                if (event.target.checked) ids.add(row.id);
+                else ids.delete(row.id);
+                choose(ids);
+              }}/>
+          </label>
+          <FileIcon mime={row.mime}/>
+          <div className="doc-name"><strong>{row.name}</strong>
+            <p>{row.category} · {size(row.plaintextSize)} · <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString()}</time></p>
+          </div>
+          <fieldset className="actions" disabled={!!busy}>
+            <button aria-label="Preview" title="Preview" className="icon" onClick={() => open(row, false)}><Eye size={18}/></button>
+            <button aria-label="Download" title="Download" className="icon" onClick={() => open(row, true)}><Download size={18}/></button>
+            <button aria-label="Rename" title="Rename" className="icon" onClick={() => { setError(""); setEditing(row); }}><Pencil size={17}/></button>
+            <button aria-label="Delete" title="Delete" className="icon danger" onClick={() => setDeleting(row)}><Trash2 size={17}/></button>
+          </fieldset>
+        </article>)}
+      </div>
+      {editing && <Dialog title="Rename document" busy={!!busy} close={() => setEditing(undefined)}>
+        <form autoComplete="off" spellCheck={false} onSubmit={event => {
           event.preventDefault();
           void run("Saving…", async op => {
-            await docs.rename(row, editing.name, editing.category, op);
+            await docs.rename(editing, editing.name, editing.category, op);
             op.check();
             setEditing(undefined);
             setFilter("");
             await refresh(op);
           });
         }}>
-          <input aria-label="Filename" required maxLength={240} value={editing.name}
-            onChange={e => setEditing({ ...editing, name: e.target.value })}/>
-          <input aria-label="Category" required maxLength={60} list="categories" value={editing.category}
-            onChange={e => setEditing({ ...editing, category: e.target.value })}/>
-          <button className="primary" disabled={!!busy}>Save</button>
-          <button type="button" onClick={() => setEditing(undefined)}>Cancel</button>
-        </form> : <>
-          <div className="doc-name"><strong>{row.name}</strong>
-            <p>{row.category} · {size(row.plaintextSize)} · {new Date(row.createdAt).toLocaleDateString()}</p>
+          <label>Filename<input data-initial required maxLength={240} value={editing.name}
+            onChange={e => setEditing({ ...editing, name: e.target.value })}/></label>
+          <label>Category<input required maxLength={60} list="categories" value={editing.category}
+            onChange={e => setEditing({ ...editing, category: e.target.value })}/></label>
+          {error && <p role="alert">{error}</p>}
+          <div className="actions">
+            <button type="button" disabled={!!busy} onClick={() => setEditing(undefined)}>Cancel</button>
+            <button className="primary" disabled={!!busy}>{busy || "Save changes"}</button>
           </div>
-          <fieldset disabled={!!busy}>
-            <button onClick={() => open(row, false)}>Preview</button>
-            <button onClick={() => open(row, true)}>Download</button>
-            <button onClick={() => setEditing(row)}>Rename</button>
-            <button className="danger" onClick={() => {
-              if (window.confirm("Permanently delete “" + row.name + "”?")) void run("Deleting…", async op => {
-                await docs.remove(row, op);
-                op.check();
-                setFilter("");
-                await refresh(op);
-              });
-            }}>Delete</button>
-          </fieldset>
-        </>}
-      </article>)}
-      {preview && !preview.isDisposed() && <dialog ref={dialog} aria-label="Document preview" onClose={() => {
+        </form>
+      </Dialog>}
+      {deleting && <ConfirmDelete noun="document" close={() => setDeleting(undefined)} remove={() => void run("Deleting…", async op => {
+        await docs.remove(deleting, op);
+        op.check();
+        setFilter("");
+        await refresh(op);
+      })}/>}
+      {preview && !preview.isDisposed() && <Dialog variant="preview" title="Document preview" close={() => {
         preview.dispose();
         setPreview(undefined);
       }}>
-        <button onClick={() => dialog.current?.close()}>Close preview</button>
         {preview.mimeType === "application/pdf" ? <iframe src={preview.url} title="PDF preview"/> :
           <img src={preview.url} alt="Document preview"/>}
-      </dialog>}
-    </main>
+      </Dialog>}
   </div>;
 }

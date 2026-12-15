@@ -1,3 +1,4 @@
+import { Skeleton } from "./UI";
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -5,7 +6,7 @@ const ProtectedRoute = () => {
   const { user, loading, syncError, logout } = useAuth();
 
   if (loading) {
-    return <h2>Loading SecureVault...</h2>;
+    return <Skeleton/>;
   }
 
   if (syncError) {

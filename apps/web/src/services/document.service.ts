@@ -16,8 +16,10 @@ async function request<T>(op: Operation, path: string, method = "GET", body?: un
   return data;
 }
 
+export const getUsage = (op: Operation) => request<Usage>(op, "/usage");
+
 export async function load(op: Operation) {
-  const usage = await request<Usage>(op, "/usage");
+  const usage = await getUsage(op);
   const rows: Row[] = [];
   let next: string | null = null;
   let unreadable = 0;
@@ -136,8 +138,8 @@ export async function fetchCiphertext(row: Entry, op: Operation, progress?: (per
   } finally { reader.releaseLock(); }
 }
 
-export async function retrieve(row: Row, op: Operation, manager: SensitiveResourceManager) {
-  const bytes = await fetchCiphertext(row, op);
+export async function retrieve(row: Row, op: Operation, manager: SensitiveResourceManager, progress?: (percent: number) => void) {
+  const bytes = await fetchCiphertext(row, op, progress);
   try {
     op.check();
     return await openFile(row, row.mime, bytes, op, manager);
