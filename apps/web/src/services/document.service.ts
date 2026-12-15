@@ -1,4 +1,5 @@
-﻿import { apiRequest } from "../lib/api";
+﻿import { MAX_FILE_SIZE } from "../lib/crypto/constants";
+import { apiRequest } from "../lib/api";
 import { prepare, openFile, seal, unseal, validateFile, type Fields, type Entry, type Operation } from "../lib/crypto/documents";
 import type { SensitiveResourceManager } from "../lib/security/sensitiveResourceManager";
 
@@ -85,14 +86,58 @@ export async function upload(file: File, category: string, op: Operation, report
   }
 }
 
-export async function retrieve(row: Row, op: Operation, manager: SensitiveResourceManager) {
+export async function currentDocument(row: Row, op: Operation) {
+  const { document } = await request<{ document: Entry }>(op, "/" + row.id);
+  op.check();
+  if (document.id !== row.id || document.plaintextSize !== row.plaintextSize ||
+      document.encryptedSize !== row.encryptedSize || document.envelope.digest !== row.envelope.digest)
+    throw new Error("Document changed");
+  const fields = await unseal(document.envelope.metadata, document.id, op);
+  op.check();
+  if (fields.mime !== row.mime || fields.name !== row.name || fields.category !== row.category)
+    throw new Error("Metadata changed");
+  return document;
+}
+
+export async function fetchCiphertext(row: Entry, op: Operation, progress?: (percent: number) => void) {
   const { url } = await request<{ url: string }>(op, "/" + row.id + "/download", "POST");
   op.check();
+  if (!Number.isSafeInteger(row.encryptedSize) || row.encryptedSize < 17 || row.encryptedSize > MAX_FILE_SIZE + 16)
+    throw new Error("Invalid download size");
   const response = await fetch(url, { cache: "no-store", credentials: "omit", signal: op.signal, referrerPolicy: "no-referrer" });
   op.check();
-  if (!response.ok || Number(response.headers.get("content-length")) !== row.encryptedSize)
+  if (!response.ok || Number(response.headers.get("content-length")) !== row.encryptedSize) {
+    void response.body?.cancel().catch(() => undefined);
     throw new Error("Unexpected object");
-  const bytes = await response.arrayBuffer();
+  }
+  if (!response.body) throw new Error("Missing download body");
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(row.encryptedSize);
+  let offset = 0;
+  let last = -1;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      op.check();
+      if (done) break;
+      if (offset + value.length > bytes.length) throw new Error("Oversized object");
+      bytes.set(value, offset);
+      offset += value.length;
+      const percent = Math.floor(offset * 100 / bytes.length);
+      if (percent !== last) progress?.(percent);
+      last = percent;
+    }
+    if (offset !== bytes.length) throw new Error("Incomplete download");
+    return bytes.buffer;
+  } catch (error) {
+    bytes.fill(0);
+    void reader.cancel().catch(() => undefined);
+    throw error;
+  } finally { reader.releaseLock(); }
+}
+
+export async function retrieve(row: Row, op: Operation, manager: SensitiveResourceManager) {
+  const bytes = await fetchCiphertext(row, op);
   try {
     op.check();
     return await openFile(row, row.mime, bytes, op, manager);

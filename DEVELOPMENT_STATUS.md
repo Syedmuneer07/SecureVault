@@ -73,8 +73,34 @@ Implemented Important Links and Password Vault through shared protected pages an
 
 ### Verification
 
-Step 11 checkpoint passed 194 web and 38 API tests plus both builds. Final Step 12 checkpoint passed 209 web tests in 15 files and 40 API tests in 3 files, 249 total. Both production builds passed. Existing Vite large main chunk warning remains. Used dummy records, Web Crypto, mocked API and database calls and offline Mongoose draft validation. No live Step 11 or 12 browser, Firebase or Atlas tests executed.
+Step 11 checkpoint passed 194 web and 38 API tests plus both builds. Final Step 12 checkpoint passed 209 web tests in 15 files and 40 API tests in 3 files, 249 total. Both production builds passed. Existing Vite large main chunk warning remains. Used dummy records, Web Crypto, mocked API and database calls and offline Mongoose draft validation.
 
-Before release check both modules with dummy accounts. Exercise CRUD, reload, search, category and favourite filters, navigation and clipboard permissions, generator options, masking and timeout. Inspect requests for plaintext. Verify lock and account switch during edits, reveals and requests, stale edits in two windows, quota enforcement and TTL cleanup against isolated infrastructure. Formal security audit remains deferred.
+The user reports completing all 19 live browser verification checks for Important Links and Password Vault. Advanced backend checks for concurrent updates, quota enforcement and draft expiration remain pending.
 
-Next milestone is Step 13 bulk ZIP, pending instruction.
+## Step 13 - Secure bulk ZIP downloads
+
+Implemented on the Documents page. Select all covers eligible visible rows. Changing filters or refreshing clears selection. A failed or cancelled archive can be retried. No backend changes.
+
+### Files under apps/web
+
+- Added src/lib/archive.ts, src/lib/archive.test.ts, src/lib/archiveWriter.ts, src/workers/archive.worker.ts, src/services/archive.service.ts and src/services/archive.service.test.ts.
+- Updated package.json, package-lock.json, src/pages/Documents.tsx, src/styles/documents.css, src/services/document.service.ts and src/lib/crypto/documents.ts.
+
+### Decisions and limits
+
+- Pinned fflate 0.8.3 from the local npm cache. Its streaming ZipPassThrough writer stores PDFs and JPEGs without recompression in a disposable worker. The writer snapshots each transferred file into Blob parts and clears its mutable input. The final size check assumes the current stored entry format and must be retested on library upgrades.
+- Maximum 20 files, 100 MiB total plaintext, 25 MiB per file. One active file at a time. The archive Blob, ciphertext, plaintext, browser copies and Web Crypto allocations can exceed 100 MiB of memory. Peak browser memory was not measured.
+- Existing authenticated details and presigned download routes supply encrypted metadata and ciphertext. Check sizes, digest, AES-GCM authentication, signatures, session validity and final ZIP length before release. Flat names are normalized, limited to 180 UTF-8 bytes and deduplicated case-insensitively.
+- On cancellation or lock, abort transfers, terminate the worker and reject stale results. Download URLs expire locally after 30 seconds or earlier on resource disposal. Native crypto may finish after cancellation. Browser-managed memory cannot be reliably erased. The ZIP is plaintext and the operating system controls downloaded copies.
+
+### Verification and next milestone
+
+Final local run passed 251 web tests across 17 files and 40 API tests across 3 files, 291 total. Both production builds passed with the existing Vite main chunk warning. The 42 new tests include real dummy crypto, mocked network and worker transport, byte comparisons, failure, cancellation, stale replies and URL cleanup. A separate Node worker harness ran the built worker with 20 dummy files totaling 100 MiB and verified every extracted byte.
+
+The user reports all 16 Step 13 live browser checks passed, including all 9 functional checks and all 7 security and cancellation checks. They verified ZIP extraction and original file integrity, document count and aggregate size limits, duplicate filenames, cancellation, vault locking, cross-tab locking, logout protection, network failure handling and successful retry.
+
+### Pending verification
+
+Advanced backend integration checks, browser memory profiling and formal security auditing remain pending.
+
+Next milestone is Step 14 UI improvements, pending instruction.

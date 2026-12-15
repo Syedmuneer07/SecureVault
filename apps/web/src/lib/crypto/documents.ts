@@ -91,8 +91,7 @@ export async function prepare(file: File, category: string, id: string, op: Oper
   }
 }
 
-export async function openFile(entry: Entry, mime: Fields["mime"], ciphertext: ArrayBuffer,
-  op: Operation, manager: SensitiveResourceManager) {
+export async function decryptDocument(entry: Entry, ciphertext: ArrayBuffer, op: Operation) {
   op.check();
   if (await checksum(ciphertext) !== entry.envelope.digest) throw new Error("Integrity check failed");
   op.check();
@@ -100,11 +99,23 @@ export async function openFile(entry: Entry, mime: Fields["mime"], ciphertext: A
     encryptedSize: entry.encryptedSize }, op.getKey(), op.uid, entry.id, op);
   try {
     op.check();
+    return plaintext;
+  } catch (error) {
+    clearSensitiveBuffer(plaintext);
+    throw error;
+  }
+}
+
+export async function openFile(entry: Entry, mime: Fields["mime"], ciphertext: ArrayBuffer,
+  op: Operation, manager: SensitiveResourceManager) {
+  const plaintext = await decryptDocument(entry, ciphertext, op);
+  try {
+    op.check();
     return createSecurePreview(plaintext, mime, manager);
   } finally { clearSensitiveBuffer(plaintext); }
 }
 
-export function download(preview: SecurePreview, name: string, op: Operation) {
+export function download(preview: Pick<SecurePreview, "url" | "dispose" | "isDisposed">, name: string, op: Operation) {
   try {
     op.check();
     if (preview.isDisposed()) throw new Error("Expired download");

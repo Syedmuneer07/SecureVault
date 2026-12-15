@@ -59,3 +59,14 @@
   .doc-row input { flex-basis: 100%; }
   .documents .dashboard-actions { flex-wrap: wrap; }
 }
+
+.doc-bulk { background: #162438; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+.doc-bulk-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 10px; }
+.doc-bulk-tools strong { margin-right: auto; }
+.doc-bulk-tools progress { flex: 1; min-width: 100px; accent-color: #22d3ee; }
+.documents .doc-warning { color: #fcd9a0; }
+.doc-row input[type=checkbox] { flex: none; width: 20px; height: 20px; padding: 0; accent-color: #67e8f9; }
+@media (max-width: 680px) {
+  .doc-bulk-tools strong { flex-basis: 100%; }
+  .doc-bulk-tools button { flex: 1; justify-content: center; }
+}
