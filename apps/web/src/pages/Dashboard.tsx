@@ -175,21 +175,21 @@ const Dashboard = () => {
       description:
         "Store and manage encrypted documents.",
       icon: FolderLock,
-      milestone: "Step 10",
+      path: "/documents",
     },
     {
       title: "Important Links",
       description:
         "Organize your important websites.",
       icon: Link,
-      milestone: "Step 11",
+      path: "/links",
     },
     {
       title: "Password Vault",
       description:
         "Manage your encrypted credentials.",
       icon: KeyRound,
-      milestone: "Step 12",
+      path: "/credentials",
     },
   ];
 
@@ -269,11 +269,9 @@ const Dashboard = () => {
 
                 <p>{module.description}</p>
 
-                {module.title === "Documents" ? (
-                  <RouteLink className="dashboard-coming-soon" to="/documents">Open documents &rarr;</RouteLink>
-                ) : <span className="dashboard-coming-soon">
-                  Coming in {module.milestone}
-                </span>}
+                <RouteLink className="dashboard-coming-soon" to={module.path}>
+                  Open {module.title} &rarr;
+                </RouteLink>
               </article>
             );
           })}

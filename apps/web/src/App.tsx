@@ -26,6 +26,7 @@ import VaultUnlockGuard from
 
 import { useAuth } from "./context/AuthContext";
 
+const Records = lazy(() => import("./pages/Records"));
 const Documents = lazy(() => import("./pages/Documents"));
 
 const VaultSetupRoute = () => {
@@ -91,13 +92,13 @@ const App = () => {
               element={<Dashboard />}
             />
 
+            <Route path="/credentials" element={<Suspense fallback={<p>Loading passwords...</p>}><Records key="credentials" kind="credentials" /></Suspense>} />
+            <Route path="/links" element={<Suspense fallback={<p>Loading links...</p>}><Records key="links" kind="links" /></Suspense>} />
             <Route path="/documents" element={<Suspense fallback={<p>Loading documents...</p>}><Documents /></Suspense>} />
 
             {/*
               Future protected routes:
 
-              /passwords
-              /links
               /settings
             */}
 

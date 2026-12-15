@@ -1,3 +1,5 @@
+import { RecordModel } from "./models/record.model.js";
+import { recordRoutes } from "./routes/record.routes.js";
 import documentRoutes from "./routes/document.routes.js";
 import { startCleanup } from "./services/document.service.js";
 import { Candidate, Upload, VaultDocument } from "./models/document.model.js";
@@ -46,6 +48,8 @@ app.use("/api/v1", userRoutes);
 
 app.use("/api/v1/vault", vaultRoutes);
 
+app.use("/api/v1/credentials", recordRoutes("credentials"));
+app.use("/api/v1/links", recordRoutes("links"));
 app.use("/api/v1/documents", documentRoutes);
 app.use(((error, _req, res, _next) => {
   res.status(error?.status === 413 ? 413 : 400).json({ success: false, code: "INVALID_REQUEST" });
@@ -55,7 +59,7 @@ const startServer = async (): Promise<void> => {
   try {
     await connectDatabase();
 
-    await Promise.all([User.init(), Upload.init(), Candidate.init(), VaultDocument.init()]);
+    await Promise.all([RecordModel.init(), User.init(), Upload.init(), Candidate.init(), VaultDocument.init()]);
 
     await checkR2Connection();
     startCleanup();

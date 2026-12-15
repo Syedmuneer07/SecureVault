@@ -1,0 +1,39 @@
+﻿.records :is(a,button,.record-actions,.record-head,.record-tools,.check) {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.records a, .record-head span, .record-head svg, .records [role=status], .records summary { color: #67e8f9; }
+.records a { text-decoration: none; }
+.records :is(input,textarea,button,select) {
+  font: inherit; font-size: 15px; margin: 0; padding: 11px 13px;
+  border: 1px solid #475569; border-radius: 9px; color: #f8fafc;
+}
+.records :is(button,select) { background: #334155; width: auto; max-width: 100%; }
+.records button:hover { background: #475569; }
+.records button:is(.accent,[aria-pressed=true]) { color: #082f49; background: #67e8f9; font-weight: bold; }
+.records .danger, .records [role=alert] { color: #fda4af; }
+.records :is(h1,h2) { margin: 6px 0; }
+.records h2 { font-size: 20px; }
+.records p { color: #bdcada; margin: 8px 0; line-height: 1.5; white-space: pre-wrap; }
+.records [role=status] { min-height: 24px; }
+.record-head { justify-content: space-between; }
+.record-tools { margin-bottom: 18px; }
+.record-tools input { flex: 1 1 260px; min-width: 0; }
+.record-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%,350px),1fr)); }
+.record-panel {
+  min-width: 0; overflow-wrap: anywhere; border: 1px solid #334155; padding: 22px; border-radius: 15px; background: #1e293b;
+}
+.records fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
+.records .record-actions, .records details { margin-top: 18px; }
+.records summary { cursor: pointer; }
+.records form { max-width: 740px; margin: auto; }
+.records label { display: block; margin: 16px 0; font-size: 14px; }
+.records label :is(input,textarea) { margin-top: 6px; }
+.records input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: #67e8f9; }
+.records textarea { width: 100%; resize: vertical; min-height: 80px; background: #0f172a; }
+@media (max-width: 600px) {
+  .records .dashboard-content, .records .record-panel { padding: 16px; }
+  .records .dashboard-actions { flex-wrap: wrap; }
+  .records .record-actions button { flex-grow: 1; justify-content: center; }
+}
+
+.records code { white-space: pre-wrap; overflow-wrap: anywhere; color: #a5f3fc; }

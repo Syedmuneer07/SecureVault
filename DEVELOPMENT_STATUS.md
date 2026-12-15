@@ -29,7 +29,7 @@ Storage events briefly write UID, timestamp, random ID and lock type. Delivery i
 
 ## Step 10A and 10B - 15 December 2026
 
-Implemented encrypted documents. Live integration and browser checks remain pending approval. Step 11 has not started.
+Implemented encrypted documents. The user subsequently reported successful essential browser verification.
 
 ### Files
 
@@ -49,6 +49,32 @@ Implemented encrypted documents. Live integration and browser checks remain pend
 
 Backend checkpoint passed 27 source tests and tsc. Final run passed 180 frontend tests in 12 files and 28 backend tests in 2 files. Web tsc and Vite plus API tsc passed. Existing large main bundle warning remains. Dummy files, mocked database and storage, and offline signing were used. No live services or browser interactions were tested.
 
-Before release use approved isolated test infrastructure and dummy users. Check PDF/JPEG pick and drop, invalid signatures and size limits, quota reservations, cancellation and expiry, preview and byte-identical download, rename, categories, search and confirmed delete. Repeat lock and logout during transfers. Verify owner isolation, simultaneous completes, staging replay, failed deletion retry and orphan cleanup. Retain the Step 9 browser checklist above.
+### User-reported live verification
 
-Next milestone is Step 11 Important Links, pending instruction.
+The user reports all 16 essential Step 10 live browser checks passed, including PDF and JPEG uploads, secure previews, decrypted downloads and integrity, rename, categorization, search, deletion and storage usage, invalid signatures, oversized inputs, cancellation, locking during operations, preview cleanup and multi-user isolation. These checks were performed by the user.
+
+Advanced integration remains unverified for quota contention, simultaneous completes, staging replay, failed deletion retry, expiry and orphan cleanup. Retain the Step 9 browser checklist.
+
+## Steps 11 and 12 - 15 December 2026
+
+Implemented Important Links and Password Vault through shared protected pages and an encrypted record API. No ZIP changes.
+
+### Files under apps
+
+- API added src/models/record.model.ts, src/validators/record.validator.ts, src/routes/record.routes.ts and src/services/record.{service,test}.ts. Updated src/server.ts.
+- Web added src/pages/Records.tsx, src/styles/records.css, src/Components/CredentialPassword.tsx, src/lib/crypto/records{,.test}.ts, src/lib/passwordGenerator{,.test}.ts and src/services/record.service{,.test}.ts. Updated src/App.tsx, src/pages/Dashboard.tsx, src/styles/dashboard.css and src/config/vault.config.ts.
+
+### Architecture
+
+- Both /api/v1/links and /api/v1/credentials support POST / for a 10-minute draft ID, PUT /:id for encrypted creation or update, GET / for cursor pages of 50, GET /:id for details and DELETE /:id. PUT and DELETE require the expected revision. Drafts count until saved or removed by MongoDB TTL.
+- EncryptedRecord uses a unique UUID, an owner/type/slot unique index enforcing 1,000 entries per owner per type, an owner/type/pagination index and draft expiry. The API sees owner, type, ID, slot, revision, timestamps, ciphertext lengths, IVs, wrapped key and access patterns.
+- Fresh AES-256-GCM keys per save, wrapped by the vault key. AAD binds version, type, owner, ID, revision and purpose. Link and credential summaries including notes are decrypted in memory for local use. Passwords have separate authenticated ciphertext decrypted for edit, reveal or copy. Document and vault formats unchanged.
+- Explicit clipboard actions only. Clipboard history remains outside app control. Reveal defaults to 15 seconds. Generator defaults to 24 characters with all classes selected and ambiguous characters excluded. JavaScript strings cannot be reliably wiped. Client validation restricts URLs to HTTP(S) and no automatic external previews are requested.
+
+### Verification
+
+Step 11 checkpoint passed 194 web and 38 API tests plus both builds. Final Step 12 checkpoint passed 209 web tests in 15 files and 40 API tests in 3 files, 249 total. Both production builds passed. Existing Vite large main chunk warning remains. Used dummy records, Web Crypto, mocked API and database calls and offline Mongoose draft validation. No live Step 11 or 12 browser, Firebase or Atlas tests executed.
+
+Before release check both modules with dummy accounts. Exercise CRUD, reload, search, category and favourite filters, navigation and clipboard permissions, generator options, masking and timeout. Inspect requests for plaintext. Verify lock and account switch during edits, reveals and requests, stale edits in two windows, quota enforcement and TTL cleanup against isolated infrastructure. Formal security audit remains deferred.
+
+Next milestone is Step 13 bulk ZIP, pending instruction.

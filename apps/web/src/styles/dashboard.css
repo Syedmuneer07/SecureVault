@@ -175,11 +175,13 @@
   }
   
   .dashboard-coming-soon {
+    text-decoration: underline;
+    text-underline-offset: 4px;
     display: inline-block;
   
     margin-top: 10px;
   
-    color: #94a3b8;
+    color: #67e8f9;
   
     font-size: 12px;
   }

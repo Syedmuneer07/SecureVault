@@ -1,4 +1,6 @@
 export const VAULT_SECURITY_CONFIG = {
+  PASSWORD_REVEAL_MS: 15000,
+
   // Lock after 5 minutes without user activity.
   INACTIVITY_TIMEOUT_MS: 5 * 60 * 1000,
 
