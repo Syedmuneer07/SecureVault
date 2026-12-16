@@ -6,7 +6,9 @@ The confirmed dashboard settings and exact header rules are in [DEPLOYMENT.md](D
 
 The local release build with SECUREVAULT_RELEASE=1 and the confirmed API URL passed, as did backend compilation and all 336 tests (268 web and 68 API). Production-mode local CORS preflight accepted the frontend and denied an unrelated origin. Local Chrome verified SPA navigation and a separate mocked fixture exercised the worker and preview policies. Hosted deployment and end-to-end connectivity remain unverified.
 
-**Release blocked.** The Atlas password and R2 key pair exposed outside Git still require replacement and revocation. No credentials or provider settings were changed.
+**Release blocked.** The Atlas password, R2 key pair and Firebase Admin private key exposed outside Git require replacement and revocation. No credentials or provider settings were changed.
+
+Render commit 89e4dff passed the origin check and failed at Firebase Admin initialization. The remote cause remains unconfirmed. Local diagnostics now distinguish file access, JSON, account fields, project mismatch and SDK rejection without logging values. API tests passed 84/84 including eight synthetic initialization checks. TypeScript compilation passed.
 
 ## Historical checkpoint — Step 15C.2 Render-only portfolio configuration
 

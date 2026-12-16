@@ -4,7 +4,7 @@ The Render service URLs below are confirmed. Use the existing dashboard services
 
 ## Release gate
 
-**STOP. Do not publish the application or connect automatic deployments while any critical blocker remains.** An Atlas credential was exposed outside Git during troubleshooting. Rotation is deferred. Treat that password as compromised until replaced and the old access verified disabled. Review other possible exposures separately. The build guard rejects unresolved origins. It cannot determine whether credentials are safe or whether an operator has approved deployment.
+**STOP. Do not publish the application or connect automatic deployments while any critical blocker remains.** An Atlas password, R2 access key pair and Firebase Admin private key were exposed outside Git. Disable the exposed Admin key promptly. Keep release blocked until replacement and revocation of all exposed credentials are verified. The build guard rejects unresolved origins. It cannot determine whether credentials are safe or whether an operator has approved deployment.
 
 Before an approved isolated staging run, record the responsible operator, target project IDs, region, reviewed revision, rollback revision and spending authorization. Use separate disposable staging resources. Before public release require all of the following.
 
