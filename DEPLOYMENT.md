@@ -4,7 +4,7 @@ This is a reviewed configuration template for a future approved deployment. Crea
 
 ## Release gate
 
-**STOP. Do not publish or connect automatic deployments while any critical blocker remains.** The potential external exposure of private credentials is unresolved. Complete the rotation assessment below first. The build guard rejects unresolved origins. It cannot determine whether credentials are safe or whether an operator has approved deployment.
+**STOP. Do not publish the application or connect automatic deployments while any critical blocker remains.** An Atlas credential was exposed outside Git during troubleshooting. Rotation is deferred. Treat that password as compromised until replaced and the old access verified disabled. Review other possible exposures separately. The build guard rejects unresolved origins. It cannot determine whether credentials are safe or whether an operator has approved deployment.
 
 Before an approved isolated staging run, record the responsible operator, target project IDs, region, reviewed revision, rollback revision and spending authorization. Use separate disposable staging resources. Before public release require all of the following.
 
@@ -16,12 +16,12 @@ Before an approved isolated staging run, record the responsible operator, target
 
 ## 1. Plan hosting and costs
 
-GitHub → separate Vercel and Render projects. Vercel delivers the SPA. Render runs Express and the cleanup loop. The browser signs in with Firebase and transfers ciphertext directly to R2. Render also reads staging bytes, writes final bytes and reads them back. Budget for those additional operations, network transfers and memory. Place Render near Atlas.
+The existing GitHub repository supplies two Render services. A Static Site delivers the SPA. A Free Web Service runs Express and the cleanup loop. The browser signs in with Firebase and transfers ciphertext directly to R2. Render also reads staging bytes, writes final bytes and reads them back. Budget for those additional operations, network transfers and memory. Place Render near Atlas.
 
 | Service | Budget and limitations |
 | --- | --- |
-| [Vercel](https://vercel.com/docs/plans/hobby) | Check Hobby eligibility for a personal portfolio, build and delivery limits, and commercial terms. Use a suitable paid plan if required. |
-| [Render](https://render.com/docs/free) | The Blueprint selects **paid Starter** as a starting point. Validate memory before selecting a size. Free web services can idle after 15 minutes. Cold starts delay requests and suspension stops cleanup. |
+| [Render Static Site](https://render.com/docs/static-sites) | Static hosting is free. Monitor workspace bandwidth and build allowances. Keep public files and private API secrets separate. |
+| [Render Free](https://render.com/docs/free) | The Blueprint selects the free web service. After 15 minutes without inbound traffic it can sleep. The next request can take around a minute to wake the service. Check free usage allowances and memory before demonstrating large transfers. |
 | [Firebase](https://firebase.google.com/pricing) | Check Auth quotas, request limits and enabled add-ons. Registration can consume quotas. Monitor abuse. |
 | [Atlas](https://www.mongodb.com/pricing) | Include storage, connections, regional network charges, backups and recovery objectives. Free tiers can constrain capacity and backups. |
 | [R2](https://developers.cloudflare.com/r2/pricing/) | Budget for stored bytes, operation classes, orphan staging and backup copies. Per-account app quota is not an account-wide billing cap. |
@@ -62,7 +62,7 @@ Use Node 24.x, npm and each app's own lockfile. Copy example files only for loca
 | VITE_FIREBASE_STORAGE_BUCKET | Firebase web config storageBucket. Document bytes use R2 independently. |
 | VITE_FIREBASE_MESSAGING_SENDER_ID | Firebase messagingSenderId string |
 | VITE_FIREBASE_APP_ID | Firebase web appId |
-| SECUREVAULT_RELEASE | Set to 1 on the Vercel production build. Enforces origin checks even if VERCEL_ENV is unavailable. No client prefix. |
+| SECUREVAULT_RELEASE | Set to 1 for the Static Site. Render also sets RENDER=true, which independently enables the release guard. Neither variable is sent to the browser. |
 
 Vite exposes a limited set of public names and validates required fields at build time. Legacy measurement ID is ignored. Private key markers and MongoDB URI patterns are rejected in required fields. No name-based guard can recognize every private value. Never grant this project server secrets. Rebuild after public configuration changes. See [Vite environment handling](https://vite.dev/guide/env-and-mode).
 
@@ -79,13 +79,27 @@ Vite exposes a limited set of public names and validates required fields at buil
 | R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY | Private S3-compatible key pair from a restricted R2 token |
 | R2_PRESIGNED_URL_EXPIRY | Seconds from 1 through 900, default 300. Shorten only after testing large uploads on slow devices. |
 | TRUSTED_PROXY_CIDRS | Optional comma-separated verified ingress IP ranges with explicit prefix lengths. Leave empty unless the proxy chain is verified. |
-| NODE_VERSION | Render runtime 24. Vercel and CI should also use major 24. |
+| NODE_VERSION | Render runtime 24. Set on both Render services. CI also uses major 24. |
 
 File cap, storage quota, request budgets and cleanup intervals are code constants. The old MAX_FILE_SIZE_MB field never changed the enforced cap and has been removed from the template. See [API limits](API.md) and [architecture](ARCHITECTURE.md).
 
+### Render origin mapping
+
+Use the assigned service hostnames from the dashboard. The angle-bracket names below are placeholders. Never assume the Blueprint service names are the assigned subdomains.
+
+| Setting | Required value |
+| --- | --- |
+| Firebase authorized domain | `<site>.onrender.com` without scheme, port or path. Keep authDomain from the Firebase web configuration. |
+| Web Service CLIENT_ORIGIN and private R2 AllowedOrigins | `https://<site>.onrender.com`, exactly, without trailing slash |
+| Static Site VITE_API_BASE_URL | `https://<api>.onrender.com/api/v1` |
+| CSP connect-src | Exact API origin without /api/v1 and the bucket's S3 origin. Do not use a shared onrender.com wildcard. |
+| Atlas network access | Only the Web Service's Render region outbound IP ranges or verified dedicated egress. The Static Site never connects to Atlas. |
+
+Use the existing Firebase project, Atlas cluster and private bucket for the planned portfolio. Confirm the intended database and bucket before first startup. Startup can build indexes and clean expired resources. Keep any separate staging tests isolated. Do not use shared production resources for destructive tests.
+
 ## 4. Configure Firebase
 
-Use a dedicated project for each environment. Register a web app and copy only the six public Firebase values. Enable [email/password sign-in](https://firebase.google.com/docs/auth/web/password-auth). Add the precise production frontend hostname under Authentication authorized domains. Add localhost only for development. Avoid authorizing arbitrary preview domains. Restrict the browser key to required Firebase APIs and eligible referrers where compatible. Verify these rules with the no-referrer policy. Do not weaken global privacy headers to bypass a misconfigured restriction.
+Select the existing project. Confirm its web app registration and copy only the six public Firebase values. Enable [email/password sign-in](https://firebase.google.com/docs/auth/web/password-auth). Add the precise production frontend hostname under Authentication authorized domains. Add localhost only for development. Avoid authorizing arbitrary preview domains. Restrict the browser key to required Firebase APIs and eligible referrers where compatible. Verify these rules with the no-referrer policy. Do not weaken global privacy headers to bypass a misconfigured restriction.
 
 Provide a dedicated Admin service identity with minimal Firebase Auth user lookup permissions for revocation checks. Avoid project Owner and Editor. Keep user administration privileges separate for manual test account management. Store a valid service_account JSON through Render secret files, restrict local file access and never log the file. The API validates project identity and requests token revocation checks. Smoke-test correct-project sign-in, refresh and sign-out. Use a controlled disposable mailbox and unique random password.
 
@@ -107,14 +121,14 @@ Do not run destructive index synchronization. Investigate duplicate or missing i
 
 ## 6. Configure private Cloudflare R2
 
-Use a dedicated private bucket. Leave public development access and public custom domains disabled. Restrict the API token to Object Read & Write on that bucket with the listing access needed by startup and staging cleanup. Keep the secret access key server-side. Verify the actual S3 host used by the SDK matches the exact CSP host. The usual form is `https://<bucket>.<account-id>.r2.cloudflarestorage.com`. The API uses region auto and the account endpoint.
+Use the existing private bucket. Leave public development access and public custom domains disabled. Restrict the API token to Object Read & Write on that bucket with the listing access needed by startup and staging cleanup. Keep the secret access key server-side. Verify the actual S3 host used by the SDK matches the exact CSP host. The usual form is `https://<bucket>.<account-id>.r2.cloudflarestorage.com`. The API uses region auto and the account endpoint.
 
 Apply this [bucket CORS](https://developers.cloudflare.com/r2/buckets/cors/) template manually after replacing the reserved example origin. For development use a separate bucket with the exact development origin.
 
 ```json
 [
   {
-    "AllowedOrigins": ["https://web.example.invalid"],
+    "AllowedOrigins": ["https://<site>.onrender.com"],
     "AllowedMethods": ["GET", "PUT"],
     "AllowedHeaders": ["Content-Type", "Content-Length"],
     "ExposeHeaders": ["Content-Length", "Content-Type"],
@@ -131,18 +145,18 @@ Staging keys use `sv1/stage/`. Final keys use `sv1/files/`. Only staging PUTs ar
 
 Use [Render's Blueprint reference](https://render.com/docs/blueprint-spec) to review the root `render.yaml`. Prefer manual creation for the first approved staging service so a [secret file](https://render.com/docs/configure-environment-variables) can be attached before startup. The template disables automatic updates. Initial creation can still start a deployment and incur charges.
 
-1. Choose the reviewed repository revision, a Node web service, root `apps/api`, Node 24.x, appropriate region and approved plan. Set build to `npm ci --include=dev && npm run build` and start to `npm start` (node dist/server.js). Keep development tools available for TypeScript compilation.
+1. Choose the reviewed repository revision, a Node web service, root `apps/api`, Node 24.x, the Atlas-adjacent region, Free instance and Auto-Deploy Off. Set build to `npm ci --include=dev && npm run build` and start to `npm start` (node dist/server.js). Keep development tools available for TypeScript compilation.
 2. Set private API settings from the table. Add the secret file named `firebase-admin.json` through the hosting dashboard. The Blueprint does not supply its contents. Keep Render's injected PORT. Listen on all interfaces. Enforce HTTPS at ingress.
 3. Configure `/health` for health checks. Startup validates settings, initializes Firebase Admin, connects MongoDB, checks transactional topology and model indexes, and lists at most one R2 object before listening. Health returns a small success JSON. It is not continuous downstream readiness or a test of Firebase authentication.
 4. Leave trust proxy disabled until the provider's ingress peers, hop paths and forwarded-header replacement behavior are verified. Outbound Atlas allowlist ranges are not ingress trust ranges. Only configure verified ingress CIDRs. If trust cannot be established, retain socket-based limits and add a trusted edge limiter. Test that changing client-forwarded headers cannot change observed client identity. Shared proxy addresses can throttle many users together.
 5. Check structured startup and request events. Capture request ID, status, method and duration only. Disable proxy request-body, authorization and query-string capture. Investigate generic startup failures by checking settings privately. Keep the known Admin credential deprecation warning visible. Never paste logs containing sensitive fields.
 6. Validate shutdown on approved staging. SIGTERM or SIGINT stops accepting connections, stops future cleanup ticks, awaits the current cleanup and HTTP drain, then disconnects MongoDB and destroys the R2 client. A 25-second deadline forces exit. Confirm the host termination window accommodates this. Retest interrupted uploads and retries. Avoid relying on in-flight operations surviving a release.
 
-## 8. Vercel frontend
+## 8. Render Static Site
 
-1. Select the GitHub project only after authorization. Use root `apps/web`, Vite preset, Node 24.x, install `npm ci --include=dev`, build `npm run build`, output `dist`. Configure production-only public settings, including SECUREVAULT_RELEASE=1. No cloud service secrets. Keep preview environments isolated.
-2. In `apps/web/vercel.json` replace `https://api.example.invalid` with the exact API origin without /api/v1 and `https://bucket.account.r2.example.invalid` with the exact R2 bucket origin. Do not paste signed URLs. The production guard requires a matching API origin and a standard R2 bucket host. Update and retest validation for a different endpoint style. The placeholder file is deliberately unsuitable for publication.
-3. Review [Vercel Vite routing](https://vercel.com/docs/frameworks/frontend/vite) and [configuration](https://vercel.com/docs/project-configuration/vercel-json). SPA paths serve index.html. Assets, favicon and index are excluded from fallback. Only hashed assets under /assets get immutable one-year caching. HTML must revalidate. Verify missing JS receives 404 rather than HTML.
+1. After approval, choose **New → Static Site** from the same GitHub repository and reviewed branch. Set root `apps/web`, Node 24 via NODE_VERSION, SKIP_INSTALL_DEPS=true, SECUREVAULT_RELEASE=1, build `npm ci --include=dev && npm run build`, publish directory `dist` and Auto-Deploy Off. Configure the seven public VITE fields above only. No start command or paid instance is needed. See [Render Static Sites](https://render.com/docs/static-sites).
+2. If using **New → Blueprint** instead, select root `render.yaml` once for both services. Review the two resources, free pricing, secret prompts and manual Admin file requirement before confirming. Do not create duplicate services. Turn off Blueprint Auto Sync as well. Auto-Deploy Off does not prevent the initial build or a manual sync. If names cannot be reserved first, use the initial fail-closed configuration to obtain the assigned origins, then update settings and manually rebuild after approval. Never loosen CORS to bootstrap.
+3. Replace `https://api.example.invalid` and `https://bucket.account.r2.example.invalid` in **both** the documentPolicy line in `render.yaml` and `apps/web/render-csp.txt`. Use the exact origins from the mapping. Render [header values](https://render.com/docs/static-site-headers) are literal. CI checks the copies match because the Static Site build root excludes the parent Blueprint. The build enforces an HTTPS onrender.com API and standard R2 bucket URL. Review validation and policies together before introducing custom domains. For manual dashboard creation, copy all header rules from the Blueprint, expanding each documentPolicy alias to its full value. Configure **Redirects/Rewrites** with source `/*`, destination `/index.html`, action **Rewrite**. [Existing assets take priority](https://render.com/docs/redirects-rewrites). Missing asset paths may receive fallback HTML. Verify MIME types and nosniff. Hashed assets cache for one year and known HTML routes require revalidation. The release build also inserts a CSP meta element for unlisted fallback URLs. Frame denial uses HTTP headers.
 4. Confirm delivered headers on HTML, hashed assets and both worker scripts. Require HTTPS, HSTS, nosniff, DENY framing, no-referrer and restricted device permissions. Document CSP restricts scripts, styles, fonts and workers to self, frames to blob previews, images to self and blob, and connections to self, Identity Toolkit, Secure Token, API and R2. No inline script or general evaluation exception. Only the Argon2 worker response allows wasm-unsafe-eval to compile its WebAssembly. Check the hashed worker name continues to match the header rule. The API sends a separate restrictive Helmet policy.
 5. Email/password [Firebase initialization](https://firebase.google.com/docs/auth/web/custom-dependencies) retains IndexedDB, local and session persistence options without an OAuth popup resolver. Zod runs without dynamic code generation. If additional Firebase services, reCAPTCHA or providers become required, test them separately and review exact origins before changing CSP. Do not broadly permit third-party scripts.
 6. Confirm direct visits to /dashboard, /documents, /links, /credentials, /favourites, /settings, /vault/setup and /vault/unlock enforce sign-in and vault guards after a hard reload. Check login and registration rendering. Never substitute routing rules for API access control.
@@ -159,6 +173,8 @@ Use two newly created, identifiable disposable accounts with no personal files. 
 - Remove only test-created resources through authorized controls. Verify those exact Firebase UIDs, database rows and object keys are gone. Stop rollout on any failed check.
 
 ## Operations and rollback
+
+**Free portfolio operation.** The Render Static Site can load while the Render backend sleeps. Allow time for the first API call and database reconnection. After a timeout, check health and refresh account or document state before retrying a write. Do not schedule artificial keep-alive requests. While asleep the API cannot release expired upload reservations, retry pending deletes or sweep abandoned objects. These can temporarily consume quota and storage beyond their expected deadlines. The worker resumes on startup and processes limited batches. Atlas draft TTL is independent of the API process. Confirm cleanup catches up after idle periods. Use synthetic demo data and review usage on the existing Atlas, Firebase and R2 accounts. Free hosting does not cap charges on those services.
 
 **Cleanup.** Run an always-on API for trusted use. On startup and roughly every minute, the worker processes batches of up to 200 expired uploads, deleting documents and due candidates per category. It skips overlapping local ticks. Staging objects older than one day are swept approximately hourly. Attempt candidates normally become eligible after one day. The cleaner checks references before removal. Suspended instances delay reservation release, deletion retries and orphan collection. Atlas TTL independently cleans record drafts. Monitor oldest pending age, reserved-byte drift, due candidates, deleting backlog, cleanup warnings, operation costs, latency, RSS, database connections and 401/403/429/5xx rates. Configure provider alerts separately. A separate scheduled process would need a reviewed one-shot entry point and coordination. No such scheduler is currently included.
 

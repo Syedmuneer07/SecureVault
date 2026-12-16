@@ -81,14 +81,14 @@ Run each command inside the indicated project. Cloud credentials are unnecessary
 ## Repository map
 
 ```text
-apps/web/          React pages, Components, contexts, crypto, workers and vercel.json
+apps/web/          React pages, Components, contexts, crypto, workers and render-csp.txt
 apps/api/          Express routes, validators, models, services and server
 .github/workflows/ Credential-free checks for both projects
-render.yaml        Backend Blueprint template
+render.yaml        Render Static Site and Free API Blueprint
 ```
 
 ## Deployment and roadmap
 
-The proposed deployment uses Vercel for the web build and Render for the API. Follow [DEPLOYMENT.md](DEPLOYMENT.md) before connecting hosting providers. No public deployment is claimed. The workflow runs checks only.
+The portfolio targets a free Render Static Site and a separate Render Free Web Service backed by existing Firebase, Atlas and private R2 resources. Both services have automatic deploys off. The API can sleep after 15 minutes of inactivity, delaying the first request and cleanup. Follow [DEPLOYMENT.md](DEPLOYMENT.md) before connecting GitHub. No public deployment is claimed. The workflow runs checks only.
 
-**Release remains blocked** by unresolved possible credential exposure and pending hosting validation. Next priorities include production-origin smoke tests, shared rate limiting before horizontal scaling, backup restore drills, mobile and accessibility validation, real PDF memory profiling and independent security review. Browser memory cannot be guaranteed erased. Loss of both unlock methods may permanently prevent recovery.
+**Release remains blocked** by an exposed MongoDB credential awaiting rotation and pending hosting validation. Next priorities include production-origin smoke tests, shared rate limiting before horizontal scaling, backup restore drills, mobile and accessibility validation, real PDF memory profiling and independent security review. Browser memory cannot be guaranteed erased. Loss of both unlock methods may permanently prevent recovery.

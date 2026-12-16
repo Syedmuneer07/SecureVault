@@ -23,6 +23,8 @@ jobs:
       - run: npm ci --include=dev
       - run: npm test
       - if: matrix.app == 'web'
-        run: cp .env.example .env.production.local
+        run: |
+          grep -Fq "value: &documentPolicy \"$(cat render-csp.txt)\"" ../../render.yaml
+          cp .env.example .env.production.local
       - run: npm run build
       - run: npm audit --audit-level=moderate

@@ -1,6 +1,6 @@
 # SecureVault security policy
 
-**Deployment status** — Production clearance is withheld. Possible off-repository credential exposure remains unresolved. See the [release gate and rotation procedure](DEPLOYMENT.md#release-gate) and the [internal review](SECURITY_REVIEW.md). Independent professional assessment remains pending.
+**Deployment status** — Production clearance is withheld. A MongoDB Atlas password was exposed outside Git. Treat it as compromised. Rotation is deferred and remains a release blocker. See the [release gate and rotation procedure](DEPLOYMENT.md#release-gate) and the [internal review](SECURITY_REVIEW.md). Independent professional assessment remains pending.
 
 ## Report a suspected vulnerability
 
@@ -34,6 +34,8 @@ Store the recovery key separately in a trusted offline location. Losing both unl
 - The browser CSP forbids arbitrary scripts. Only the Argon2 worker receives WebAssembly compilation permission. The browser must trust the HTML, JavaScript and hosting supply chain. Keep source and provider accounts protected with MFA.
 
 ## Maintenance and release
+
+Keep the Render Static Site separate from the Web Service. Never share a backend environment group with the static build. Use the exact site origin in API and R2 CORS and its hostname in Firebase. Keep automatic deployments and Blueprint auto-sync off pending review. The HTML policy is mirrored inside the web build root to cover fallback URLs. Validate the served policy and worker-specific headers after deployment.
 
 Review lockfile changes, run clean installs, tests, builds and npm audits in both project roots and assess advisory reachability. A clean audit is a snapshot. Review dependency updates before merging. Keep CI read-only and protect the production branch. Do not expose production secrets to pull requests, Vite, build logs or diagnostic artifacts.
 

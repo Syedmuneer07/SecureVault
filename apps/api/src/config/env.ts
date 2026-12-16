@@ -46,6 +46,12 @@ for (const cidr of env.trustedProxies) {
 }
 
 const origin = URL.parse(env.clientOrigin);
+// This portfolio uses separate Render subdomains. Keep local development unchanged.
+if (process.env.RENDER === "true" && (env.nodeEnv !== "production" ||
+    !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(env.clientOrigin) ||
+    origin?.hostname === process.env.RENDER_EXTERNAL_HOSTNAME)) {
+  throw new Error("Expected the exact Render Static Site origin");
+}
 if (!origin || origin.origin !== env.clientOrigin || !["http:", "https:"].includes(origin.protocol) ||
     !["production","development","test"].includes(env.nodeEnv) ||
     (env.nodeEnv === "production" && (!process.env.CLIENT_ORIGIN || origin.protocol !== "https:" ||

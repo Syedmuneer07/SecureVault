@@ -1,6 +1,28 @@
 ﻿# SecureVault development status
 
-## Current checkpoint — Step 15B production preparation
+## Current checkpoint — Step 15C.2 Render-only portfolio configuration
+
+16 December 2026. Both services now target Render. The Static Site builds apps/web with Node 24 and publishes dist. The Free Web Service runs apps/api with its existing health check and graceful shutdown. Automatic deployments are off for both. The existing GitHub repository, Firebase project, MongoDB Atlas cluster and private R2 bucket remain the intended dependencies. No cloud resources were created or changed.
+
+**Deployment remains blocked.** An Atlas password was exposed outside Git. Treat it as compromised. Rotation remains deferred. Do not publish until the credential is replaced and old access is confirmed disabled. See the [release gate](DEPLOYMENT.md#release-gate) for the remaining checks.
+
+- The two-service Blueprint passed local validation against the current official Render schema. The Static Site has a catch-all rewrite, common security headers, HTML revalidation, immutable asset caching and a dedicated Argon2 worker policy. The former frontend hosting configuration was removed. CI checks the document policy mirror used inside the static build root.
+- Both npm test suites passed, 268 web and 68 API (336 total). Both builds passed. Main JS 404.77 kB, gzip 125.66 kB. The lazy PasswordStrength chunk still triggers a size warning.
+- Synthetic builds rejected unresolved CSP origins, a mismatched API host and a self-referencing service. The matched Render fixture built successfully. The API accepted a distinct HTTPS Render site and rejected HTTP, wildcard, same-service, trailing-slash and placeholder origins.
+- Local Chrome with simulated Render headers and rewrites checked all ten application paths and an unknown route. All eight protected paths redirected to login. A separate synthetic fixture covered a mocked Firebase rejection, password strength, Argon2 setup and unlock, encryption, PDF blob iframe creation and ZIP assembly. No CSP violations were reported. This does not establish provider delivery, full PDF rendering or live authentication.
+- Before approval replace the reserved origin placeholders in both policy copies, configure service-specific environment settings and validate Firebase authorized domains, exact API and R2 CORS, Atlas egress, hosting limits and Blueprint sync settings. Repeat hosted smoke checks, cleanup after idle, backup recovery, device and accessibility testing. Independent audit remains pending. No commit, push or deployment occurred.
+
+## Historical checkpoint — Step 15C free-tier portfolio preparation
+
+16 December 2026. **Ready for local source review before GitHub push. Deployment remains blocked.** Selected Vercel Hobby and Render Free with the existing Atlas, Firebase and private R2 services. See [the runbook](DEPLOYMENT.md#operations-and-rollback) for cold starts, delayed quota release, cleanup backlog and provider limits.
+
+- The restored local configuration passed the compiled API startup check on loopback. Firebase Admin initialized, Atlas connected, all five collections were readable with their expected indexes, R2 listing succeeded and GET /health returned 200. The process stopped cleanly. Automatic collection and index creation and the background cleaner were disabled in the temporary verification harness. Write permissions and the earlier failed replacement configuration remain unverified.
+- Web 268/268 and API 68/68 passed, 336 total. Both production builds passed. The web entry is 404.77 kB and the lazy password-strength chunk still triggers a size warning.
+- Actual local environment files and the configured Admin file were protected from Git. Both example files remain tracked. The local non-shallow history scan covered 295 reachable blobs and commit messages. No high-confidence private credential matches were found in those checks, the working files or web artifacts. This excludes neither external exposure nor secrets in unexamined remote references.
+- **Unresolved risk.** An Atlas password appeared in the IDE selection shared outside Git. Treat it as compromised. Rotation is deferred by request. Replace the exposed credential and confirm revocation before deploying. Other possible credential exposures remain under review. No secrets or account identifiers are recorded here.
+- Confirm GitHub provider integrations cannot auto-deploy before pushing. Production origin placeholders, ingress and CORS verification, real hosted checks, backup recovery, mobile testing and independent review remain open. No commit, push, deployment, paid provisioning, cloud configuration change or credential rotation was performed.
+
+## Historical checkpoint — Step 15B production preparation
 
 16 December 2026. **Local preparation complete. Deployment remains blocked.** Step 15C has not started. The earlier checkpoints below are historical.
 
