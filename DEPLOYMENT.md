@@ -1,0 +1,169 @@
+# Manual deployment runbook
+
+This is a reviewed configuration template for a future approved deployment. Creating or linking provider projects may trigger builds, publication or charges. No hostname below is an assigned service address.
+
+## Release gate
+
+**STOP. Do not publish or connect automatic deployments while any critical blocker remains.** The potential external exposure of private credentials is unresolved. Complete the rotation assessment below first. The build guard rejects unresolved origins. It cannot determine whether credentials are safe or whether an operator has approved deployment.
+
+Before an approved isolated staging run, record the responsible operator, target project IDs, region, reviewed revision, rollback revision and spending authorization. Use separate disposable staging resources. Before public release require all of the following.
+
+- [ ] Bound or remediated possible credential exposure, verified revoked keys, reviewed access logs and protected provider accounts with MFA.
+- [ ] Clean installs, tests, builds and audits on the approved revision. Resolve any critical or high issue and review moderate findings. Confirm the optional MongoDB GCP metadata peer warning does not affect the chosen authentication method.
+- [ ] Exact HTTPS hosts, TLS, private bucket, Firebase authorization, Atlas networking and transaction support verified. No broad CORS or untrusted proxy settings.
+- [ ] Staging smoke tests, operator alerts, cleanup and backup restoration verified. Validate mobile memory and accessibility. Record independent review status and outstanding risk. Obtain independent assessment before entrusting sensitive production data.
+- [ ] Explicit authorization for deployment and any paid resources. Step 15B itself grants neither.
+
+## 1. Plan hosting and costs
+
+GitHub → separate Vercel and Render projects. Vercel delivers the SPA. Render runs Express and the cleanup loop. The browser signs in with Firebase and transfers ciphertext directly to R2. Render also reads staging bytes, writes final bytes and reads them back. Budget for those additional operations, network transfers and memory. Place Render near Atlas.
+
+| Service | Budget and limitations |
+| --- | --- |
+| [Vercel](https://vercel.com/docs/plans/hobby) | Check Hobby eligibility for a personal portfolio, build and delivery limits, and commercial terms. Use a suitable paid plan if required. |
+| [Render](https://render.com/docs/free) | The Blueprint selects **paid Starter** as a starting point. Validate memory before selecting a size. Free web services can idle after 15 minutes. Cold starts delay requests and suspension stops cleanup. |
+| [Firebase](https://firebase.google.com/pricing) | Check Auth quotas, request limits and enabled add-ons. Registration can consume quotas. Monitor abuse. |
+| [Atlas](https://www.mongodb.com/pricing) | Include storage, connections, regional network charges, backups and recovery objectives. Free tiers can constrain capacity and backups. |
+| [R2](https://developers.cloudflare.com/r2/pricing/) | Budget for stored bytes, operation classes, orphan staging and backup copies. Per-account app quota is not an account-wide billing cap. |
+| [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) | Check included minutes and private repository limits. The workflow uses two Linux jobs and publishes no artifacts. |
+
+Verify current prices, set budget alerts and account for domains, logs, static outbound IPs and shared rate storage. Do not assume a zero-cost production service. Never generate artificial traffic to prevent suspension.
+
+## 2. Assess and rotate private credentials manually
+
+Use a restricted incident record. Inventory repositories and history, shared files, terminals, messages, screenshots, support tickets, CI logs, backups and provider audit activity. Identify secrets by issuer, purpose and key ID only. If possible exposure cannot be narrowed, treat plausible private keys as compromised. For active misuse prioritize immediate containment, even if service must be interrupted.
+
+1. Map each suspected credential to every local, backend, backup and automation consumer. Preserve redacted evidence. Never place secret text in an issue or command line.
+2. Provision least-privilege replacements. For [Firebase Admin](https://cloud.google.com/iam/docs/key-rotation), create a replacement service-account key when file credentials are necessary. For [Atlas](https://www.mongodb.com/docs/atlas/security-add-mongodb-users/), use a replacement database principal with the required database permissions. For [R2](https://developers.cloudflare.com/r2/api/tokens/), issue a replacement bucket-scoped token and store both key fields.
+3. Update the protected local file or hosting secret file and private variables on every consumer. Keep the same Firebase project, database, UID mappings, bucket and object keys. Keep key files outside source control. Do not overwrite existing vault configuration.
+4. Restart or roll the backend under change approval. Verify readiness, token revocation checks, Atlas transactions and private R2 operations. Confirm the application is using the replacement identities through provider activity.
+5. Use a disposable account to complete the smoke tests below, including decrypted file integrity, record updates, cleanup and reconnect after restart.
+6. Revoke the old R2 token, remove the old Atlas principal, disable and retire the old Admin key. Review existing sessions, signed URLs and issued tokens until expiry. If identity compromise is suspected, assess session revocation and unexpected account changes.
+7. Verify disabled status in provider consoles and confirm rejection using authorized non-mutating checks from an isolated client. Check every consumer again. Record UTC dates, operator, credential IDs, outcome and evidence location without secret values. Remove obsolete copies safely. Never roll back to suspected compromised credentials.
+
+Firebase web configuration is public. Review [API restrictions](https://firebase.google.com/docs/projects/api-keys) independently. Firebase login credentials, vault master passwords and recovery keys have distinct purposes. Changing infrastructure credentials or resetting a login cannot secure copied vault key envelopes. For suspected vault-key exposure, stop and design a separately reviewed re-encryption and recovery plan.
+
+## 3. Prepare GitHub and configuration
+
+Review tracked and ignored files, lockfiles, audit results and push protection before publishing any source. Keep secret files outside the repository even when ignored. Require review of workflow and dependency changes. Protect the release branch. Disable provider auto-deploy and do not grant production secrets to PR previews. The GitHub workflow runs on pushes and pull requests with read-only contents permission, Node 24, lockfile installs, tests, builds and moderate-or-higher audit checks. It uses only synthetic frontend values and has no deployment step.
+
+Choose one exact stable frontend origin and one API origin, with no trailing slash. Reserve names manually before enabling public traffic. Use an isolated environment if the provider must allocate a hostname first. Never temporarily allow all origins. Domains, API routes and Firebase settings are case-sensitive configuration inputs.
+
+### Configuration reference
+
+Use Node 24.x, npm and each app's own lockfile. Copy example files only for local development. Never copy private values into web settings, build arguments or committed YAML.
+
+| Web build variable | Value |
+| --- | --- |
+| VITE_API_BASE_URL | Exact HTTPS API origin plus `/api/v1`. Local default `http://localhost:5000/api/v1`. No trailing slash. |
+| VITE_FIREBASE_API_KEY | Web app API key from Firebase project settings. Never an Admin private key. |
+| VITE_FIREBASE_AUTH_DOMAIN | Firebase web config authDomain hostname, without scheme |
+| VITE_FIREBASE_PROJECT_ID | Must match the Admin project |
+| VITE_FIREBASE_STORAGE_BUCKET | Firebase web config storageBucket. Document bytes use R2 independently. |
+| VITE_FIREBASE_MESSAGING_SENDER_ID | Firebase messagingSenderId string |
+| VITE_FIREBASE_APP_ID | Firebase web appId |
+| SECUREVAULT_RELEASE | Set to 1 on the Vercel production build. Enforces origin checks even if VERCEL_ENV is unavailable. No client prefix. |
+
+Vite exposes a limited set of public names and validates required fields at build time. Legacy measurement ID is ignored. Private key markers and MongoDB URI patterns are rejected in required fields. No name-based guard can recognize every private value. Never grant this project server secrets. Rebuild after public configuration changes. See [Vite environment handling](https://vite.dev/guide/env-and-mode).
+
+| API runtime variable | Value |
+| --- | --- |
+| NODE_ENV | production on Render, development locally |
+| PORT | Render injects it. Local default 5000. Port must be 1–65535. |
+| CLIENT_ORIGIN | Exactly one HTTPS frontend origin in production. Local default http://localhost:5173. No path or trailing slash. |
+| MONGODB_URI | Private Atlas SRV URI with database name and percent-encoded credentials. Require TLS and certificate validation. |
+| FIREBASE_PROJECT_ID | Exact project ID, checked against the Admin file |
+| FIREBASE_SERVICE_ACCOUNT_PATH | Protected service-account JSON file path. Render uses `/etc/secrets/firebase-admin.json`. Relative local paths resolve from apps/api. |
+| R2_ACCOUNT_ID | 32 hexadecimal characters |
+| R2_BUCKET_NAME | Dedicated private bucket, lowercase letters, digits and interior hyphens, length 3–63 |
+| R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY | Private S3-compatible key pair from a restricted R2 token |
+| R2_PRESIGNED_URL_EXPIRY | Seconds from 1 through 900, default 300. Shorten only after testing large uploads on slow devices. |
+| TRUSTED_PROXY_CIDRS | Optional comma-separated verified ingress IP ranges with explicit prefix lengths. Leave empty unless the proxy chain is verified. |
+| NODE_VERSION | Render runtime 24. Vercel and CI should also use major 24. |
+
+File cap, storage quota, request budgets and cleanup intervals are code constants. The old MAX_FILE_SIZE_MB field never changed the enforced cap and has been removed from the template. See [API limits](API.md) and [architecture](ARCHITECTURE.md).
+
+## 4. Configure Firebase
+
+Use a dedicated project for each environment. Register a web app and copy only the six public Firebase values. Enable [email/password sign-in](https://firebase.google.com/docs/auth/web/password-auth). Add the precise production frontend hostname under Authentication authorized domains. Add localhost only for development. Avoid authorizing arbitrary preview domains. Restrict the browser key to required Firebase APIs and eligible referrers where compatible. Verify these rules with the no-referrer policy. Do not weaken global privacy headers to bypass a misconfigured restriction.
+
+Provide a dedicated Admin service identity with minimal Firebase Auth user lookup permissions for revocation checks. Avoid project Owner and Editor. Keep user administration privileges separate for manual test account management. Store a valid service_account JSON through Render secret files, restrict local file access and never log the file. The API validates project identity and requests token revocation checks. Smoke-test correct-project sign-in, refresh and sign-out. Use a controlled disposable mailbox and unique random password.
+
+## 5. Configure MongoDB Atlas
+
+Use a transaction-capable replica set or sharded deployment with a named application database. Select a database-scoped user with read/write and collection/index initialization permissions. Avoid cluster administration. Use provider-managed TLS and a secret URI. Add only the [Render outbound ranges](https://render.com/docs/outbound-ip-addresses) for the chosen service region to the [Atlas access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/). Shared egress can include other tenants. Prefer dedicated egress or supported private networking. Do not default to unrestricted network access. If narrow access is unavailable, change plan or network design before release.
+
+Verify initialization and indexes before serving requests. Mongoose initializes models and the connection checks topology.
+
+| Model | Indexes beyond the default _id |
+| --- | --- |
+| User | unique firebaseUid |
+| DocumentUpload | unique id, unique objectKey, expiresAt, (owner, status). No TTL on uploads. |
+| VaultDocument | unique id, unique objectKey, (owner, status, _id descending), (status, updatedAt) |
+| DocumentCandidate | unique objectKey, cleanupAt |
+| EncryptedRecord | unique id, unique (owner, kind, slot), (owner, kind, _id descending), expiresAt TTL of zero seconds |
+
+Do not run destructive index synchronization. Investigate duplicate or missing indexes before accepting traffic.
+
+## 6. Configure private Cloudflare R2
+
+Use a dedicated private bucket. Leave public development access and public custom domains disabled. Restrict the API token to Object Read & Write on that bucket with the listing access needed by startup and staging cleanup. Keep the secret access key server-side. Verify the actual S3 host used by the SDK matches the exact CSP host. The usual form is `https://<bucket>.<account-id>.r2.cloudflarestorage.com`. The API uses region auto and the account endpoint.
+
+Apply this [bucket CORS](https://developers.cloudflare.com/r2/buckets/cors/) template manually after replacing the reserved example origin. For development use a separate bucket with the exact development origin.
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://web.example.invalid"],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["Content-Type", "Content-Length"],
+    "ExposeHeaders": ["Content-Length", "Content-Type"],
+    "MaxAgeSeconds": 300
+  }
+]
+```
+
+The browser sends application/octet-stream and supplies the byte count through its HTTP implementation. The SDK signs host, content type and length on PUT. Browser code must not set Host or Content-Length manually. Browser GET uses a signed URL without an Authorization header. Server-side list, read, write and delete requests do not require browser CORS. CORS alone cannot protect a leaked URL. Verify private access and that the browser receives Content-Length. Avoid logging query strings.
+
+Staging keys use `sv1/stage/`. Final keys use `sv1/files/`. Only staging PUTs are issued to browsers. Do not configure a blanket lifecycle deletion policy for final objects. Track total objects, staging age, bytes, operations and billing separately.
+
+## 7. Render API
+
+Use [Render's Blueprint reference](https://render.com/docs/blueprint-spec) to review the root `render.yaml`. Prefer manual creation for the first approved staging service so a [secret file](https://render.com/docs/configure-environment-variables) can be attached before startup. The template disables automatic updates. Initial creation can still start a deployment and incur charges.
+
+1. Choose the reviewed repository revision, a Node web service, root `apps/api`, Node 24.x, appropriate region and approved plan. Set build to `npm ci --include=dev && npm run build` and start to `npm start` (node dist/server.js). Keep development tools available for TypeScript compilation.
+2. Set private API settings from the table. Add the secret file named `firebase-admin.json` through the hosting dashboard. The Blueprint does not supply its contents. Keep Render's injected PORT. Listen on all interfaces. Enforce HTTPS at ingress.
+3. Configure `/health` for health checks. Startup validates settings, initializes Firebase Admin, connects MongoDB, checks transactional topology and model indexes, and lists at most one R2 object before listening. Health returns a small success JSON. It is not continuous downstream readiness or a test of Firebase authentication.
+4. Leave trust proxy disabled until the provider's ingress peers, hop paths and forwarded-header replacement behavior are verified. Outbound Atlas allowlist ranges are not ingress trust ranges. Only configure verified ingress CIDRs. If trust cannot be established, retain socket-based limits and add a trusted edge limiter. Test that changing client-forwarded headers cannot change observed client identity. Shared proxy addresses can throttle many users together.
+5. Check structured startup and request events. Capture request ID, status, method and duration only. Disable proxy request-body, authorization and query-string capture. Investigate generic startup failures by checking settings privately. Keep the known Admin credential deprecation warning visible. Never paste logs containing sensitive fields.
+6. Validate shutdown on approved staging. SIGTERM or SIGINT stops accepting connections, stops future cleanup ticks, awaits the current cleanup and HTTP drain, then disconnects MongoDB and destroys the R2 client. A 25-second deadline forces exit. Confirm the host termination window accommodates this. Retest interrupted uploads and retries. Avoid relying on in-flight operations surviving a release.
+
+## 8. Vercel frontend
+
+1. Select the GitHub project only after authorization. Use root `apps/web`, Vite preset, Node 24.x, install `npm ci --include=dev`, build `npm run build`, output `dist`. Configure production-only public settings, including SECUREVAULT_RELEASE=1. No cloud service secrets. Keep preview environments isolated.
+2. In `apps/web/vercel.json` replace `https://api.example.invalid` with the exact API origin without /api/v1 and `https://bucket.account.r2.example.invalid` with the exact R2 bucket origin. Do not paste signed URLs. The production guard requires a matching API origin and a standard R2 bucket host. Update and retest validation for a different endpoint style. The placeholder file is deliberately unsuitable for publication.
+3. Review [Vercel Vite routing](https://vercel.com/docs/frameworks/frontend/vite) and [configuration](https://vercel.com/docs/project-configuration/vercel-json). SPA paths serve index.html. Assets, favicon and index are excluded from fallback. Only hashed assets under /assets get immutable one-year caching. HTML must revalidate. Verify missing JS receives 404 rather than HTML.
+4. Confirm delivered headers on HTML, hashed assets and both worker scripts. Require HTTPS, HSTS, nosniff, DENY framing, no-referrer and restricted device permissions. Document CSP restricts scripts, styles, fonts and workers to self, frames to blob previews, images to self and blob, and connections to self, Identity Toolkit, Secure Token, API and R2. No inline script or general evaluation exception. Only the Argon2 worker response allows wasm-unsafe-eval to compile its WebAssembly. Check the hashed worker name continues to match the header rule. The API sends a separate restrictive Helmet policy.
+5. Email/password [Firebase initialization](https://firebase.google.com/docs/auth/web/custom-dependencies) retains IndexedDB, local and session persistence options without an OAuth popup resolver. Zod runs without dynamic code generation. If additional Firebase services, reCAPTCHA or providers become required, test them separately and review exact origins before changing CSP. Do not broadly permit third-party scripts.
+6. Confirm direct visits to /dashboard, /documents, /links, /credentials, /favourites, /settings, /vault/setup and /vault/unlock enforce sign-in and vault guards after a hard reload. Check login and registration rendering. Never substitute routing rules for API access control.
+
+## 9. Approved staging and production smoke tests
+
+Use two newly created, identifiable disposable accounts with no personal files. Record sanitized outcomes and the exact revision. Never copy real signed URLs, email addresses or tokens into reports.
+
+- Check HTTPS redirect, health, exact trusted CORS preflight and rejection of an unrelated origin. Inspect response headers, browser network requests and console for CSP errors.
+- Register, sync and initialize once. Verify password strength feedback, Argon2 worker execution, lock, password unlock, recovery unlock, token refresh, logout, back navigation, cross-tab locking and account isolation.
+- Upload a small synthetic PDF and JPEG. Verify signed PUT and GET, plaintext integrity locally, rename, close and reopen previews, save and delete. Verify usage and quota release. Check no private object is publicly available.
+- Create, edit, read and delete a synthetic link and credential. Check stale edits, masking, timed reveal, favourites and safe external navigation. Verify cancellation, lock during transfer, ZIP extraction and duplicate names.
+- Repeat on physical iOS Safari and Android Chrome. Check touch targets, keyboard focus, zoom, screen reader, background lock, clipboard behavior, PDF viewer memory and constrained-device downloads. Abort stress tests if the device becomes unstable.
+- Remove only test-created resources through authorized controls. Verify those exact Firebase UIDs, database rows and object keys are gone. Stop rollout on any failed check.
+
+## Operations and rollback
+
+**Cleanup.** Run an always-on API for trusted use. On startup and roughly every minute, the worker processes batches of up to 200 expired uploads, deleting documents and due candidates per category. It skips overlapping local ticks. Staging objects older than one day are swept approximately hourly. Attempt candidates normally become eligible after one day. The cleaner checks references before removal. Suspended instances delay reservation release, deletion retries and orphan collection. Atlas TTL independently cleans record drafts. Monitor oldest pending age, reserved-byte drift, due candidates, deleting backlog, cleanup warnings, operation costs, latency, RSS, database connections and 401/403/429/5xx rates. Configure provider alerts separately. A separate scheduled process would need a reviewed one-shot entry point and coordination. No such scheduler is currently included.
+
+**Scaling.** Each process maintains independent per-IP and per-account windows. Deploys reset counters. Use a shared atomic rate store or equivalent trusted enforcement before scaling beyond one instance or depending on limits across restarts. Measure the memory and bandwidth of four simultaneous finalizations before choosing capacity. Maintain safety margins.
+
+**Backups.** Define recovery point and time objectives. Schedule encrypted Atlas snapshots or supported exports and separate private copies of finalized objects with matching timestamps and retention. Retain UID mappings, encrypted key envelopes, indexes, metadata and an object inventory. Restrict backup access and periodically restore into an isolated database and bucket with no production cleanup access. Check reference completeness, index uniqueness, slot counts, quota totals and disposable test decryption. Record restore time. Database backups alone cannot recreate missing object bytes or user unlock secrets.
+
+**Rollback.** Stop promotion on auth failures, CSP errors, missing objects, elevated error rates or usage drift. Pause writes at ingress if consistency is uncertain. Preserve evidence and capture a recovery point. Restore the last reviewed compatible frontend and API revisions with valid current secrets. Confirm origin and schema compatibility first. Do not restore old keys or blindly revert data. Reconcile incomplete attempts, references and quotas before reopening writes. Repeat smoke tests and document the incident and remediation.

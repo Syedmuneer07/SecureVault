@@ -1,6 +1,29 @@
 ﻿# SecureVault development status
 
-## Current checkpoint — Step 15A internal review
+## Current checkpoint — Step 15B production preparation
+
+16 December 2026. **Local preparation complete. Deployment remains blocked.** Step 15C has not started. The earlier checkpoints below are historical.
+
+- Prepared the Vercel SPA configuration in apps/web, Render API Blueprint at repository root, safe environment examples and a read-only GitHub Actions verification matrix. No cloud configuration, infrastructure, credentials or user data changed.
+- [README](README.md), [architecture](ARCHITECTURE.md), [API contract](API.md), [security policy](SECURITY.md) and [manual deployment runbook](DEPLOYMENT.md) document the implementation. [The internal review](SECURITY_REVIEW.md) remains the prior verification record.
+- Verified existing installs and isolated clean npm ci installs with synthetic public configuration on Windows, Node 24.14.0 and npm 11.9.0. Web 268/268 and API 68/68 passed (336 total). Both builds passed. Both npm audits reported zero vulnerabilities. Main JS 404.77 kB (125.66 kB gzip). The lazy PasswordStrength chunk still warns at 1,707.35 kB.
+- Vercel, Render and GitHub workflow files passed local schema checks. Synthetic release settings rejected unresolved origins and accepted matched HTTPS origins. Valid API configuration and a scoped proxy range passed. Invalid HTTP production origin, zero port, unrestricted /0 proxy, missing Firebase project and empty R2 secret were rejected. A simulated SIGTERM with local service doubles drained cleanup before disconnect and client destruction.
+- Isolated Chrome tested local header and rewrite emulation. Eight protected direct visits redirected to login, and registration and login rendered. A separate CSP fixture covered a mocked Firebase invalid-credential response, strength evaluation, Argon2 setup and unlock, blob iframe creation, encryption and ZIP assembly. After disabling the Zod dynamic-code probe, the fixture reported no CSP violations. No hosted authentication, native PDF rendering or actual provider header behavior was verified.
+- Local pattern scans of 32 web and 35 API output files found no high-confidence private credentials or server-setting names in the web output. This does not resolve the previously reported possible external exposure. Historical 71/71 user checks, 14/14 service scenarios and 6/6 controlled fault checks were not rerun in this step.
+- Before publication resolve exposure and rotate affected private credentials manually. Replace reserved hostnames, confirm provider settings and costs, verify production ingress and rate limits, test real hosted origins and physical devices, and validate cleanup, backup restoration and monitoring. Hosted CI execution, independent professional review and explicit approval remain outstanding.
+
+## Historical checkpoint — Step 15A.1 critical release verification
+
+15 December 2026. **Conditionally ready for Step 15B preparation.** Production clearance is pending. See [the current review and manual rotation checklist](SECURITY_REVIEW.md).
+
+- All 336 existing tests passed again, 268 web and 68 API. Both production builds passed. Main JS 405.24 kB.
+- Compatible API lockfile updates cleared the six moderate entries. Both npm audits report zero findings. The optional MongoDB metadata peer warning and Firebase Admin deprecation remain.
+- Two disposable accounts exercised the final hardened API with Firebase, Atlas and private R2. Concurrent and repeated completion, staging replacement and reuse, byte integrity, cancellation, quota contention, owner isolation, scoped expiry, draft TTL and published-object protection passed. Controlled local fault injection verified transaction rollback and retry-safe deletion with live backing services.
+- Verified both Firebase accounts absent, both database scopes empty and all nine tracked R2 keys absent. No existing user data or infrastructure configuration changed.
+- Chrome repeated four-width UI and memory checks with synthetic fixtures. Fifty sequential previews showed one active URL per open, zero tracked resources after each close and 1.2 MiB after forced collection per batch. Lock disposed the open preview synchronously. Native renderer and physical mobile profiling remain open.
+- Possible off-repository credential exposure remains unresolved. No credentials were rotated. Production install, hosting controls, real browser authentication, operational recovery, accessibility and independent audit remain pending. Steps 15B and 15C have not started.
+
+## Historical checkpoint — Step 15A internal review
 
 Step 15A hardening and scoped verification are complete. Deployment preparation is conditional on the open items in [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Production clearance remains open. The latest run passed 268 frontend and 68 backend tests (336 total). Both builds passed. Main JavaScript is 405.24 kB. The Step 14 baseline was 412.59 kB after an 80.7% reduction.
 

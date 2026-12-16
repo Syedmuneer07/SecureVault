@@ -1,3 +1,4 @@
+import "./lib/validation";
 import { ThemeProvider } from "./context/Theme";
 import { StrictMode } from "react";
 

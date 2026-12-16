@@ -22,6 +22,7 @@ Thumbs.db
 !.env.example
 credentials/
 *firebase-adminsdk*.json
+firebase-admin.json
 *service-account*.json
 *serviceAccount*.json
 *.pem

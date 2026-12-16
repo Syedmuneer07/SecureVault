@@ -11,7 +11,7 @@ import documentRoutes from "./routes/document.routes.js";
 export const app = express();
 app.disable("x-powered-by");
 app.disable("etag");
-app.set("trust proxy", false);
+app.set("trust proxy", env.trustedProxies?.length ? env.trustedProxies : false);
 app.use(requestContext);
 app.use(helmet({
   contentSecurityPolicy: { useDefaults: false, directives: {

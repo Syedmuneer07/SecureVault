@@ -1,0 +1,40 @@
+# SecureVault security policy
+
+**Deployment status** — Production clearance is withheld. Possible off-repository credential exposure remains unresolved. See the [release gate and rotation procedure](DEPLOYMENT.md#release-gate) and the [internal review](SECURITY_REVIEW.md). Independent professional assessment remains pending.
+
+## Report a suspected vulnerability
+
+Use GitHub's private **Security → Report a vulnerability** option if enabled. Otherwise arrange a private channel with the maintainer through their published GitHub contact method. If neither is available, open a public issue requesting a private contact only. Do not post technical details publicly.
+
+Include the affected version or commit, feature, observed impact, expected behavior and minimal steps using disposable synthetic data. Redact tokens, signed URLs, identifiers, credentials, personal files and decrypted content. Do not access another user's resources, disrupt shared services or test a hosted installation without permission. This repository makes no bounty or response-time commitment.
+
+## What the design protects
+
+The design limits disclosure of vault contents after storage exposure and separates account authentication from decryption. It also addresses stale browser operations, cross-account access, tampering, replay of staging capabilities and partial publication. An account takeover can still enable deletion or replacement of stored data. Strong authentication, monitoring and recoverable backups remain essential.
+
+| Boundary | Protection and residual information |
+| --- | --- |
+| Firebase | Authenticates the email/password account. The browser SDK may persist sign-in state. A vault lock does not sign out Firebase. |
+| API and Atlas | Verify token revocation, active account, vault state, ownership, size and schema. Store profile information, UID, record kinds, IDs, revisions, slots, timestamps, usage, cryptographic parameters, ciphertext and wrapped keys. Counts and activity remain observable. |
+| R2 | Stores encrypted bytes under opaque keys. Object lengths, timing and transfer metadata remain observable. Private signed URLs grant temporary access to a specific operation and key. Anyone holding one may reuse it until expiry. |
+| Browser | Holds plaintext while unlocked. Web Crypto, authenticated contexts, session cancellation and resource disposal reduce exposure. A malicious build, script, extension, compromised device or active debug session can still observe secrets. |
+
+## Encryption and recovery
+
+Use a long unique vault master password distinct from the Firebase password. A worker derives a wrapping key with Argon2id. A separate high-entropy recovery key wraps the same vault key. Active keys are non-extractable. AES-256-GCM protects payloads and binds them to purpose and identity. Revisions protect record updates. Replaying previously valid storage snapshots is a separate risk. The digest on a file is a transfer check. Only authenticated decryption establishes content validity for the browser.
+
+Store the recovery key separately in a trusted offline location. Losing both unlock methods can make data unrecoverable. Resetting Firebase authentication or rotating a database password does not re-encrypt the vault. Suspected vault secret compromise requires an assessed migration and re-encryption plan. No automatic master-password or recovery-key replacement is provided.
+
+## Local handling
+
+- Lock and logout invalidate pending operations. BroadcastChannel and transient storage events provide best-effort cross-tab locking. Theme and logout flags are operational state. The application does not intentionally persist decrypted records in browser storage.
+- Clear clipboard history manually where appropriate. Autorollback of a clipboard copy cannot be guaranteed. Password masking and reveal timers cannot prevent screen capture.
+- Preview URLs are revoked on disposal. Workers and managed buffers are released on invalidation. JavaScript garbage collection, immutable strings, native PDF memory, swap and OS copies prevent a guarantee of erasure. A file signature is no assurance that a document is safe.
+- Downloaded PDFs, images and ZIP files contain plaintext. Closing the vault cannot recall them. External links can disclose the destination to the browser and destination host.
+- The browser CSP forbids arbitrary scripts. Only the Argon2 worker receives WebAssembly compilation permission. The browser must trust the HTML, JavaScript and hosting supply chain. Keep source and provider accounts protected with MFA.
+
+## Maintenance and release
+
+Review lockfile changes, run clean installs, tests, builds and npm audits in both project roots and assess advisory reachability. A clean audit is a snapshot. Review dependency updates before merging. Keep CI read-only and protect the production branch. Do not expose production secrets to pull requests, Vite, build logs or diagnostic artifacts.
+
+Before release resolve private credential uncertainty, validate hosted authentication and exact origins, prove proxy and rate enforcement, exercise restore and cleanup, and verify physical mobile behavior and accessibility. Commission independent review before relying on this service for sensitive production data.

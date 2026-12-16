@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import { r2Client } from "./config/r2.js";
 import { createServer } from "node:http";
 import { app } from "./app.js";
 import env from "./config/env.js";
@@ -18,8 +20,29 @@ async function startServer() {
     console.error(JSON.stringify({ event: "listen_failed" }));
     process.exit(1);
   });
-  server.listen(env.port, () => {
-    startCleanup();
+  server.listen(env.port, "0.0.0.0", () => {
+    const stopCleanup = startCleanup();
+    let draining = false;
+    function shutdown() {
+      if (draining) return;
+      draining = true;
+      const deadline = setTimeout(() => process.exit(1), 25000);
+      const drained = new Promise<void>((resolve, reject) =>
+        server.close(error => error ? reject(error) : resolve()));
+      void Promise.all([drained, stopCleanup()])
+        .then(() => mongoose.disconnect())
+        .then(() => {
+          r2Client.destroy();
+          clearTimeout(deadline);
+          console.info(JSON.stringify({ event: "api_stopped" }));
+        })
+        .catch(() => {
+          console.error(JSON.stringify({ event: "shutdown_failed" }));
+          process.exit(1);
+        });
+    }
+    process.once("SIGTERM", shutdown);
+    process.once("SIGINT", shutdown);
     console.info(JSON.stringify({ event: "api_ready" }));
   });
 }

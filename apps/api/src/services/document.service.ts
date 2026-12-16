@@ -170,6 +170,12 @@ export function startCleanup() {
     } catch { console.warn("Document cleanup will retry"); }
     finally { busy = false; }
   }
-  void run();
-  setInterval(run, 60000).unref();
+  let active = run();
+  const timer = setInterval(() => {
+    if (!busy) active = run();
+  }, 60000).unref();
+  return () => {
+    clearInterval(timer);
+    return active;
+  };
 }

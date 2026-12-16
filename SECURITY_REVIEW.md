@@ -1,5 +1,68 @@
 # SecureVault internal security review — Step 15A
 
+## Step 15A.1 release verification — 15 December 2026
+
+**Conditionally ready for Step 15B preparation. Hold production release pending credential review and deployment validation.** This section supersedes earlier open items for the specific scenarios below. Earlier Step 15A figures are historical.
+
+### Live service evidence
+
+The approved run used two newly generated Firebase UIDs, real token verification, the compiled API over loopback, Atlas transactions and private R2. The browser crypto modules ran in a local test harness with synthetic data. Automatic index creation and global cleanup were disabled. Test-only hooks controlled timing and restricted cleanup to the disposable owner. No existing user data or service configuration was changed.
+
+| Scenario | Observed result |
+| --- | --- |
+| Simultaneous completion and retry | HTTP 200 and 409, followed by successful repeat. One published row and one ciphertext charge. |
+| Staging replacement and replay | A timing hook performed a real second signed PUT with different encrypted bytes after snapshot verification and before final PUT. Reused the staging URL again after success. Downloaded ciphertext matched the original snapshot byte for byte and decrypted to the original fixture after both events. Staging capabilities remain reusable until expiry. |
+| Cancellation during completion | Ordered cancellation while the final PUT was pending dispatch. Completion returned 409, no document was published and reserved bytes returned to zero. |
+| Concurrent quota reservation | Set only the disposable profile's counter to 17 bytes below quota. Two simultaneous 1-byte reservations returned 200 and 409. Exactly 17 bytes were reserved and released. Restored the fixture counter. No 1 GiB upload. |
+| Expiry | Backdated only fixture timestamps. Expired upload completion returned 409. The scoped expiry query and actual cancellation service removed staging bytes and released quota. Atlas TTL removed both expired link and credential drafts while both saved rows remained. Periodic global scheduling and full-slot draft reclamation were not run live. |
+| Account isolation | Second UID saw empty record lists. Foreign link and credential reads returned 404, writes and deletes 409. Original records still decrypted. Foreign completion returned 409. Foreign upload cancellation and document deletion were harmless. Foreign detail, download and rename returned 404. Owner completion and subsequent integrity checks succeeded. |
+| Cleanup protection | Inserted a due candidate referencing the published fixture. The actual cleaner, restricted to that owner, removed orphan candidates and skipped the referenced object. Verified claim flag and original bytes afterward. |
+| Teardown | Verified HTTP 404 for all nine tracked R2 keys after cleanup, zero matching profiles, upload, document, candidate and record rows, and Firebase user-not-found for both deleted UIDs. No global bucket sweep. |
+
+**Controlled faults with live backing services.** A local SDK hook threw before final PUT. A model hook threw before document insertion inside a real Atlas transaction. Publication stayed absent, the reservation survived, and retry succeeded. An injected R2 delete error returned 503 and retained the usage charge. Two subsequent deletes succeeded, the key was absent and usage reached zero. No actual service outage, primary failover, lost commit acknowledgement or infrastructure failure was induced. The simulated suite separately covers mock failures, cleanup races and full-slot draft reclamation.
+
+### Dependency disposition
+
+Updated only the API lockfile within existing ranges. Firebase Admin 14.5.0 → 14.6.0, Firestore 9.4.0 → 9.4.1 and firestore-api 0.2.0 → 0.7.1 eliminated the affected branch. Both npm audits reported **zero findings**. Six moderate package entries represented four underlying advisories. All six were transitive. Source review found only Firebase Admin app and auth imports, no Firestore calls or untrusted filesystem patterns. This limits identified reachability and does not prove every indirect runtime path unreachable.
+
+| Former package | Identifier and affected functionality | Reachability, mitigation and resolution |
+| --- | --- | --- |
+| minimatch 9.0.9 | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) pattern expansion resource exhaustion and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) inaccurate literal escaping | No user-controlled glob input found. No patched 9.x found. Removed via parent update. |
+| glob 10.5.0 | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) traversal after cancellation and [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) ignore rules under brace-containing paths, plus minimatch | No application traversal of client-specified paths. No patched 10.x found. Removed via parent update. |
+| rimraf 5.0.10 | Inherited all four via glob. Filesystem cleanup using patterns. | Vault deletion uses R2 keys and database selectors. Removed with the old branch. |
+| google-gax 5.0.8 | Inherited all four via rimraf. Google client utility dependency. | Affected Firestore transport unused. Updated parent selects 6.18.1. |
+| gaxios 7.1.3 | Inherited all four via rimraf. HTTP client utility dependency. | No direct glob use in request processing. Affected nested copy removed. Remaining versions 7.3.1 and 8.4.0. |
+| gcp-metadata 8.1.4 | Inherited all four via gaxios. Google environment metadata lookup. | Explicit service-account configuration, no application metadata lookup. Old copy removed. Remaining version 9.3.0. |
+
+No separate advisory IDs for the four inherited entries. No residual flagged version in the audited tree. Retain the updated lockfile and repeat audits in CI. No forced upgrades. Separate compatibility issue remains. npm ls reports MongoDB 7.9.1's optional gcp-metadata peer expects ^7.0.1 while Google Auth installs 9.3.0. Offline npm ci dry run completed with a peer warning. The configured Atlas connection passed. Validate a clean production install and avoid relying on MongoDB GCP metadata authentication until resolved. Firebase Admin still warns about keyFilename.
+
+### Browser and regression evidence
+
+Repeated the Step 15A local Chrome CDP method with 25 MiB synthetic files, real encryption, local Blob responses, sampled main-isolate heap plus backing storage at roughly 10 ms intervals and forced collection between batches. Reproduced the 301.2 MiB stress peak with three retained previews followed by five sequential previews. Five further batches of ten sequential opens and closes peaked at 301.2, 226.3, 241.2, 227.5 and 229.3 MiB. Every batch returned to 1.2 MiB after collection. On each sequential open, one intended URL was active and zero registered plaintext buffers remained. After every close the handle was disposed, tracked URLs and manager entries were zero. Session abort with an open preview disposed it synchronously, with 76.2 MiB sampled peak and 1.2 MiB after collection.
+
+The same high peak with one active URL is consistent with temporary allocations awaiting collection. No unbounded growth was observed in this finite sample. Forced GC changes normal behavior. Native Blob storage, PDF renderer memory, GPU, workers and whole-process RSS were outside measurement. Neither physical mobile safety nor guaranteed memory erasure follows. No preview limit or code change was warranted by these results.
+
+Local Chrome UI harness with mocked identity, vault and services checked ten routes at 1440, 820, 390 and 320 px, drawer and Escape, document grid and rename, record dialogs, theme, generator, shortcuts and reduced motion. No reported layout failures. Repeated upload, download, ZIP, lock and cancellation fixture checks completed. Live browser authentication and a full rerun of the historical 71 user checks remain separate.
+
+Both npm test commands passed, web 268/268 in 21 files and API 68/68 in five files, total **336/336**. Both npm run build commands passed. Main JS 405.24 kB. The lazy 1,707.35 kB PasswordStrength chunk retains the size warning.
+
+### Potential credential exposure and manual rotation
+
+The user reports possible external exposure with unknown details. No specific leak is confirmed. The earlier repository scan cannot assess chats, screenshots, logs, ticket systems or shared archives. Treat unaccounted-for private credentials as potentially compromised. No rotation or infrastructure changes were performed.
+
+1. Inventory locations, recipients, dates and credential identifiers in a restricted incident record. Check provider activity since the earliest possible exposure. Preserve redacted evidence and restrict exposed copies. Never paste values into tickets. If scope cannot be bounded, rotate all plausible private credentials before production. For suspected active abuse, contain access immediately.
+2. For a [Firebase Admin service-account key](https://cloud.google.com/iam/docs/key-rotation), identify the key ID, provision replacement credentials with minimum permissions, update the protected credential file or secret mount on every consumer, restart and verify token checks and sync. Disable the old key, monitor, then delete it. Investigate unexpected token issuance and revoke affected Firebase sessions where appropriate.
+3. For [Atlas database credentials](https://www.mongodb.com/docs/atlas/security-add-mongodb-users/), provision a replacement least-privilege database principal, update MONGODB_URI in the secret store, restart connection pools, verify a disposable transaction and cleanup, revoke the old principal and check access logs.
+4. For [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/), issue a replacement token scoped to the private bucket and required object operations. Replace both R2 access key fields, restart consumers, verify synthetic PUT, GET, list and deletion, revoke the prior token and confirm old access is disabled. Review any exposed signed URLs until expiry.
+5. For exposed account passwords, reset affected accounts and revoke sessions. For exposed vault master or recovery material, obtain a specific rekey and migration plan. Changing a Firebase password alone cannot protect copied vault envelopes. [Firebase web configuration](https://firebase.google.com/docs/projects/api-keys) is public by design. Review API restrictions and usage independently.
+6. Confirm every old private credential is disabled, check backup jobs and CI consumers, document completion by identifier and monitor for unexpected activity. Never restore a suspected compromised secret as rollback.
+
+### Remaining gates
+
+Resolve credential uncertainty, verify production install, hosting CSP and TLS, proxy and distributed limits, R2 CORS, monitoring, backups and restore. Validate real browser authentication, physical mobile rendering and accessibility. Full failure recovery, scheduler endurance and an independent security audit remain open. No deployment preparation or rollout was executed.
+
+## Historical Step 15A checkpoint
+
 15 December 2026 · **Conditionally ready for deployment preparation. Production clearance remains open.** This is an internal source review with targeted tests. An independent professional audit is pending.
 
 ## Scope and threat model

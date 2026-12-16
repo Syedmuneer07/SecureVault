@@ -27,7 +27,7 @@ const base = {
 
 export function ipLimit(limit: number, failuresOnly = false) {
   return rateLimit({ ...base, limit, skipSuccessfulRequests: failuresOnly,
-    // Express trusts only the socket peer. Ignore forwarded headers from all clients.
+    // Express ignores forwarded headers unless the peer is explicitly trusted.
     validate: { xForwardedForHeader: false, forwardedHeader: false } });
 }
 

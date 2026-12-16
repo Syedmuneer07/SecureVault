@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import dotenv from "dotenv";
 import path from "node:path";
 
@@ -34,15 +35,22 @@ const env = {
     process.env.R2_PRESIGNED_URL_EXPIRY || 300
   ),
   
-  maxFileSizeMB: Number(
-    process.env.MAX_FILE_SIZE_MB || 25
-  ),
+  trustedProxies: process.env.TRUSTED_PROXY_CIDRS?.trim()
+    ? process.env.TRUSTED_PROXY_CIDRS.split(",").map(value => value.trim()) : [],
 };
+
+for (const cidr of env.trustedProxies) {
+  const [ip, bits] = cidr.split("/");
+  if (!isIP(ip) || !/^[^/]+\/[1-9]\d{0,2}$/.test(cidr) || Number(bits) > (isIP(ip) === 4 ? 32 : 128))
+    throw new Error("Invalid trusted proxy range");
+}
 
 const origin = URL.parse(env.clientOrigin);
 if (!origin || origin.origin !== env.clientOrigin || !["http:", "https:"].includes(origin.protocol) ||
     !["production","development","test"].includes(env.nodeEnv) ||
-    (env.nodeEnv === "production" && (!process.env.CLIENT_ORIGIN || origin.protocol !== "https:")) ||
+    (env.nodeEnv === "production" && (!process.env.CLIENT_ORIGIN || origin.protocol !== "https:" ||
+      !env.firebaseProjectId.trim() || origin.hostname.endsWith(".invalid") ||
+      !env.r2AccessKeyId.trim() || !env.r2SecretAccessKey.trim())) ||
     !Number.isInteger(env.port) || env.port < 1 || env.port > 65535 ||
     !/^mongodb(\+srv)?:\/\//.test(env.mongodbUri) || !env.firebaseServiceAccount ||
     !/^[a-f0-9]{32}$/i.test(env.r2AccountId) || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.r2BucketName)) {
