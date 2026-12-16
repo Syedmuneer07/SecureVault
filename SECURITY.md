@@ -1,6 +1,6 @@
 # SecureVault security policy
 
-**Deployment status** — Production clearance is withheld. A MongoDB Atlas password was exposed outside Git. Treat it as compromised. Rotation is deferred and remains a release blocker. See the [release gate and rotation procedure](DEPLOYMENT.md#release-gate) and the [internal review](SECURITY_REVIEW.md). Independent professional assessment remains pending.
+The owner reports that the Render deployment is live and the exposed Atlas, R2 and Firebase Admin credentials were replaced and revoked. See the [release gate](DEPLOYMENT.md#release-gate) and [internal review](SECURITY_REVIEW.md). Independent security review remains pending.
 
 ## Report a suspected vulnerability
 
@@ -39,4 +39,4 @@ Keep the Render Static Site separate from the Web Service. Never share a backend
 
 Review lockfile changes, run clean installs, tests, builds and npm audits in both project roots and assess advisory reachability. A clean audit is a snapshot. Review dependency updates before merging. Keep CI read-only and protect the production branch. Do not expose production secrets to pull requests, Vite, build logs or diagnostic artifacts.
 
-Before release resolve private credential uncertainty, validate hosted authentication and exact origins, prove proxy and rate enforcement, exercise restore and cleanup, and verify physical mobile behavior and accessibility. Commission independent review before relying on this service for sensitive production data.
+Repeat hosted checks after changes to authentication, proxy trust, rate limits or allowed origins. Exercise backup restoration and cleanup, monitor service failures and repeat mobile and accessibility checks. Obtain independent review before trusting the service with sensitive data.

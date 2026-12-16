@@ -1,4 +1,16 @@
-# SecureVault internal security review — Step 15A
+# SecureVault internal security review
+
+## Step 15C.3 — 16 December 2026
+
+**Owner-reported remediation.** The owner replaced the exposed MongoDB Atlas, R2 and Firebase Admin credentials and revoked the old credentials. This closes the prior rotation hold on owner evidence. Provider records and revocation were not independently inspected. Rotation alone cannot rule out earlier misuse.
+
+**Owner-reported hosted verification.** All 54 checks passed, covering authentication, encryption, recovery unlock, document operations, bulk ZIP downloads, Password Vault, Important Links, session security, two-account isolation and desktop and mobile layouts. The owner confirmed HTTP 200 on /health, 29 header rules, Firebase domain authorization, R2 CORS and removal of disposable accounts and records.
+
+**Local verification.** 268 web and 84 API tests passed (352 total). Both production builds passed. These results do not establish the identity of the deployed revision or constitute an independent audit. Track remaining work in the [release checklist](RELEASE_CHECKLIST.md).
+
+## Historical evidence
+
+The earlier deployment holds and pending rotation statements below describe their original checkpoints. The Step 15C.3 summary supersedes them.
 
 ## Step 15A.1 release verification — 15 December 2026
 

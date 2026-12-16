@@ -1,18 +1,22 @@
-# Manual deployment runbook
-
-The Render service URLs below are confirmed. Use the existing dashboard services. Do not create duplicates. Saving provider settings can trigger builds or publication. Keep automatic deployment off until explicitly authorized.
+# SecureVault production deployment and recovery
 
 ## Release gate
 
-**STOP. Do not publish the application or connect automatic deployments while any critical blocker remains.** An Atlas password, R2 access key pair and Firebase Admin private key were exposed outside Git. Disable the exposed Admin key promptly. Keep release blocked until replacement and revocation of all exposed credentials are verified. The build guard rejects unresolved origins. It cannot determine whether credentials are safe or whether an operator has approved deployment.
+The project owner confirmed the following Render Free deployment on 16 December 2026. Use the remaining sections to reproduce the configuration or recover a service.
 
-Before an approved isolated staging run, record the responsible operator, target project IDs, region, reviewed revision, rollback revision and spending authorization. Use separate disposable staging resources. Before public release require all of the following.
+| Component | Production setting |
+| --- | --- |
+| Static Site | https://securevault-web-g6nt.onrender.com |
+| Web Service | https://securevault-api-du8a.onrender.com |
+| VITE_API_BASE_URL | https://securevault-api-du8a.onrender.com/api/v1 |
+| CLIENT_ORIGIN and R2 CORS allowed production origin | https://securevault-web-g6nt.onrender.com |
+| Firebase authorized domain | securevault-web-g6nt.onrender.com |
+| Health | GET https://securevault-api-du8a.onrender.com/health returned HTTP 200 |
+| Static response headers | All 29 rules configured per owner |
 
-- [ ] Bound or remediated possible credential exposure, verified revoked keys, reviewed access logs and protected provider accounts with MFA.
-- [ ] Clean installs, tests, builds and audits on the approved revision. Resolve any critical or high issue and review moderate findings. Confirm the optional MongoDB GCP metadata peer warning does not affect the chosen authentication method.
-- [ ] Exact HTTPS hosts, TLS, private bucket, Firebase authorization, Atlas networking and transaction support verified. No broad CORS or untrusted proxy settings.
-- [ ] Staging smoke tests, operator alerts, cleanup and backup restoration verified. Validate mobile memory and accessibility. Record independent review status and outstanding risk. Obtain independent assessment before entrusting sensitive production data.
-- [ ] Explicit authorization for deployment and any paid resources. Step 15B itself grants neither.
+The owner reported 54/54 hosted checks passed and confirmed replacement and revocation of the exposed Atlas, private R2 and Firebase Admin credentials. See the [evidence and outstanding maintenance](RELEASE_CHECKLIST.md).
+
+For future changes, stop release on suspected active credential exposure or failed security checks. Obtain approval for the target services, test accounts, data, cleanup, cost limits and rollback plan before live testing. Keep production validation enabled. Repeat the smoke tests after deployment.
 
 ## 1. Plan hosting and costs
 

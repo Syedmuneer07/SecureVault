@@ -1,6 +1,16 @@
 ﻿# SecureVault development status
 
-## Current checkpoint — Render origin alignment
+## Step 15C.3 — Complete · 16 December 2026
+
+SecureVault is deployed on Render Free. The owner verified 54/54 hosted checks, HTTP 200 on /health, all 29 header rules, Firebase and R2 origin settings, two-account isolation, desktop and mobile layouts and test data cleanup. The owner confirmed rotation and revocation of the exposed Atlas, R2 and Firebase Admin credentials.
+
+The local closure run passed 268 frontend and 84 backend tests (352 total), both production builds and API production configuration validation. The earlier 336 total predates the expanded API suite. The web build warned about the deferred password strength chunk. No release tag was created during preparation.
+
+See the [v1.0.0 checklist](RELEASE_CHECKLIST.md) for ongoing work on independent review, restoration, monitoring, cold starts and browser memory.
+
+## Historical checkpoint — Render origin alignment
+
+All entries below describe earlier states. Step 15C.3 supersedes their deployment holds, credential warnings and test totals.
 
 The confirmed dashboard settings and exact header rules are in [DEPLOYMENT.md](DEPLOYMENT.md). The Blueprint and frontend policy use the confirmed backend origin and original R2 host. Local development values remain unchanged.
 

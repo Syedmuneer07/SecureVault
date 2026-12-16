@@ -25,7 +25,7 @@ flowchart TB
   Services -->|Signed transfers| R2
 ```
 
-The proposed Render Static Site serves a static Vite build from apps/web. A separate Render Free Web Service runs the Node API and in-process cleanup loop from apps/api. Static delivery continues while the API sleeps. The browser uses the API's full HTTPS origin for cross-origin requests. GitHub hosts source and runs checks without a deployment job. The browser is trusted with plaintext. The API is trusted for authorization, key-envelope availability, quotas and record selection. Firebase authenticates identities. Atlas and R2 hold encrypted payloads and observable metadata.
+The Render Static Site serves a static Vite build from apps/web. A separate Render Free Web Service runs the Node API and in-process cleanup loop from apps/api. Static delivery continues while the API sleeps. The browser uses the API's full HTTPS origin for cross-origin requests. GitHub hosts source and runs checks without a deployment job. The browser is trusted with plaintext. The API is trusted for authorization, key-envelope availability, quotas and record selection. Firebase authenticates identities. Atlas and R2 hold encrypted payloads and observable metadata.
 
 ## Browser lifecycle
 

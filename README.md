@@ -4,6 +4,10 @@
 
 [Architecture](ARCHITECTURE.md) · [HTTP API](API.md) · [Security](SECURITY.md) · [Deployment](DEPLOYMENT.md) · [Verification history](SECURITY_REVIEW.md)
 
+[Open SecureVault](https://securevault-web-g6nt.onrender.com) · [API](https://securevault-api-du8a.onrender.com) · [Health](https://securevault-api-du8a.onrender.com/health) · [GitHub](https://github.com/Syedmuneer07/SecureVault)
+
+This portfolio deployment uses Render Free. The first API request after inactivity can take longer. Use synthetic data for evaluation.
+
 ## Why build it?
 
 A single account compromise or storage leak can expose a collection of personal documents and passwords. SecureVault gives authentication, encryption and storage distinct responsibilities. Firebase authenticates the account, the browser handles vault cryptography, and the API controls access to encrypted objects and metadata. Anyone controlling the delivered frontend or unlocked device can still access plaintext.
@@ -44,6 +48,8 @@ See the [design and failure paths](ARCHITECTURE.md) and [visibility model](SECUR
 Use Node.js 24 and npm with the two committed lockfiles. Use isolated development resources. Starting the API enables real cleanup jobs against its configured database and bucket.
 
 ```sh
+git clone https://github.com/Syedmuneer07/SecureVault.git
+cd SecureVault
 npm --prefix apps/api ci --include=dev
 npm --prefix apps/web ci --include=dev
 ```
@@ -71,12 +77,15 @@ Run each command inside the indicated project. Cloud credentials are unnecessary
 
 ### Verification snapshot · 16 December 2026
 
-| Project | Local automated tests | Build | npm audit |
-| --- | ---: | --- | --- |
-| Web | 268 passed | Passed | 0 reported |
-| API | 68 passed | Passed | 0 reported |
+| Evidence | Result |
+| --- | --- |
+| Local frontend suite | 268/268 passed |
+| Local backend suite | 84/84 passed |
+| Local total | 352/352 passed |
+| Local production builds | Web release and API passed |
+| Project owner's manual production checks | 54/54 passed |
 
-**336 tests passed.** Prior evidence includes 71 user-reported module and UI checks and the Step 15A.1 disposable-service run. These are historical results, separate from automated CI. Route splitting and deferred password scoring reduced initial JS. The current entry is 404.77 kB (125.66 kB gzip). The lazy strength estimator remains large at 1,707.35 kB. See [development status](DEVELOPMENT_STATUS.md).
+The earlier 336-test baseline included 68 API tests. The current suite includes 16 additional backend checks. The hosted checks are counted separately. See the [release checklist](RELEASE_CHECKLIST.md) and [changelog](CHANGELOG.md).
 
 ## Repository map
 
@@ -87,8 +96,6 @@ apps/api/          Express routes, validators, models, services and server
 render.yaml        Render Static Site and Free API Blueprint
 ```
 
-## Deployment and roadmap
+## Deployment and maintenance
 
-The portfolio targets a free Render Static Site and a separate Render Free Web Service backed by existing Firebase, Atlas and private R2 resources. Both services have automatic deploys off. The API can sleep after 15 minutes of inactivity, delaying the first request and cleanup. Follow [DEPLOYMENT.md](DEPLOYMENT.md) before connecting GitHub. No public deployment is claimed. The workflow runs checks only.
-
-**Release remains blocked** by an exposed MongoDB credential awaiting rotation and pending hosting validation. Next priorities include production-origin smoke tests, shared rate limiting before horizontal scaling, backup restore drills, mobile and accessibility validation, real PDF memory profiling and independent security review. Browser memory cannot be guaranteed erased. Loss of both unlock methods may permanently prevent recovery.
+The Render Static Site calls the Render Web Service at `https://securevault-api-du8a.onrender.com/api/v1`. The [runbook](DEPLOYMENT.md) covers production origins, headers, CORS and rollback. Independent audit, restore drills and monitoring remain open. Sleeping instances delay cleanup, and browser memory reclamation depends on the renderer. See [development status](DEVELOPMENT_STATUS.md).
