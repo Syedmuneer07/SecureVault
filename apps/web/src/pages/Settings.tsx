@@ -1,3 +1,4 @@
+import { GoogleLink } from "../Components/GoogleButton";
 import { Laptop, LockKeyhole, Moon, Sun, LogOut } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useVault } from "../context/VaultContext";
@@ -20,6 +21,7 @@ export default function Settings() {
       <section className="panel"><h2>Account</h2><strong>{user?.email}</strong>
         <p>{user?.emailVerified ? "Email verified" : "Email not verified"}</p>
         {user?.metadata?.creationTime && <p>Member since {new Date(user.metadata.creationTime).toLocaleDateString()}</p>}
+        <GoogleLink key={user?.uid}/>
         <button onClick={() => void logout()}><LogOut size={16}/>Sign out</button>
       </section>
       <section className="panel"><h2>Appearance</h2><p>Choose a theme for this browser.</p>

@@ -104,3 +104,11 @@ progress::-webkit-progress-value { background:var(--accent); border-radius:8px }
 .vault-warning p,.vault-info p { color:inherit }
 .vault-setup-page .vault-setup-card input:not([type=checkbox]) { border-color:var(--control) }
 .vault-setup-page .vault-step:not(.active) span { background:var(--raised) }
+
+.auth-card button.google-button:not(.vault-password-input button) {
+  background:#fff; color:#1f1f1f; border:1px solid #747775; min-height:44px; font-weight:500;
+}
+.auth-card button.google-button:not(.vault-password-input button):hover:not(:disabled) { background:#edf3fe }
+.google-button svg { flex:none }
+.auth-divider { display:flex; align-items:center; gap:12px; margin:18px 0; color:var(--muted); font-size:.85rem }
+.auth-divider::before,.auth-divider::after { content:""; flex:1; height:1px; background:var(--line) }

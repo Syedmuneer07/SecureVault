@@ -1,3 +1,4 @@
+import { GoogleButton } from "../Components/GoogleButton";
 import { Brand, PasswordInput, Skeleton } from "../Components/UI";
 import { lazy, Suspense } from "react";
 import { useState } from "react";
@@ -8,7 +9,7 @@ import { useAuth } from "../context/AuthContext";
 const Strength = lazy(() => import("../Components/PasswordStrength"));
 
 const Register = () => {
-  const { register, user, loading, syncError, logout} = useAuth();
+  const { register, user, loading, syncError, logout, pending } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,10 +17,10 @@ const Register = () => {
     useState("");
 
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
+    if (pending) return;
     setError("");
 
     if (password !== confirmPassword) {
@@ -33,12 +34,9 @@ const Register = () => {
     }
 
     try {
-      setSubmitting(true);
       await register(email.trim(), password);
     } catch {
       setError("Unable to register. Please try again.");
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -76,6 +74,7 @@ const Register = () => {
         <p>Your digital life. Privately secured.</p>
         <h1>Create your account</h1>
         {error && <p role="alert">{error}</p>}
+        <GoogleButton onError={setError}/>
         <label htmlFor="email">Email address</label>
         <input type="email" id="email" autoComplete="email" placeholder="you@example.com"
           value={email} onChange={e => setEmail(e.target.value)} required/>
@@ -83,8 +82,8 @@ const Register = () => {
         <small>Use at least 8 characters. You will set a separate master password next.</small>
         {password && <Suspense fallback={<small>Checking strength...</small>}><Strength password={password} master={false}/></Suspense>}
         <PasswordInput label="Confirm password" value={confirmPassword} change={setConfirmPassword} creating/>
-        <button disabled={submitting}>
-          {submitting ? "Creating account..." : "Create account"}
+        <button disabled={!!pending}>
+          {pending === "password" ? "Creating account..." : "Create account"}
         </button>
 
         <p>

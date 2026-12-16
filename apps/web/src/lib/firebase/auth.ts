@@ -6,7 +6,7 @@ import {
 } from "firebase/auth";
 import { firebaseApp } from "./config";
 
-// Email/password only. Preserve the browser persistence order without loading popup scripts.
+// Google operations pass the browser resolver explicitly to avoid eager popup initialization.
 export const auth = initializeAuth(firebaseApp, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
 });

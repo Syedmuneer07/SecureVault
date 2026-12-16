@@ -27,6 +27,9 @@ export default defineConfig({
         throw new Error('Use the HTTPS API origin plus /api/v1 or local development API')
       }
       if (release) {
+        if (!policy.includes("frame-src blob: https://" + env.VITE_FIREBASE_AUTH_DOMAIN + ";")) {
+          throw new Error("Align the Firebase auth domain with the production popup frame policy")
+        }
         const origins = policy.match(/connect-src ([^;]+)/)?.[1].split(' ') ?? []
         if (url.protocol !== 'https:' || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(url.host) ||
             url.hostname === process.env.RENDER_EXTERNAL_HOSTNAME ||

@@ -12,6 +12,14 @@ This portfolio deployment uses Render Free. The first API request after inactivi
 
 A single account compromise or storage leak can expose a collection of personal documents and passwords. SecureVault gives authentication, encryption and storage distinct responsibilities. Firebase authenticates the account, the browser handles vault cryptography, and the API controls access to encrypted objects and metadata. Anyone controlling the delivered frontend or unlocked device can still access plaintext.
 
+## Sign in · v1.1.0 development
+
+Choose **Continue with Google** on Login or Register, or use email and password. A new account sets a master password and generates a recovery key. A returning user must unlock the existing vault. Google cannot recover vault keys.
+
+**Already have an email/password vault?** Sign in with your password first, unlock it and open **Settings → Account → Link Google**. Confirm your account password and choose a Google account you control. This adds a provider to the signed-in Firebase UID. Never create another vault to resolve a provider conflict.
+
+Google sign-in requires [Firebase and Render setup](DEPLOYMENT.md#google-sign-in). The live links and hosted checks describe v1.0.0 until the new version is deployed and verified.
+
 ## Product
 
 - **Documents** — upload PDFs and JPEGs, browse in list or grid view, search, categorize, rename, preview, download and delete. Up to 25 MiB per file and 1 GiB of reserved plus published ciphertext per account.
@@ -24,7 +32,7 @@ A single account compromise or storage leak can expose a collection of personal 
 
 ```mermaid
 flowchart LR
-  UI["React + TypeScript / Vite"] -->|Email and password| Auth[Firebase Auth]
+  UI["React + TypeScript / Vite"] -->|Password or Google popup| Auth[Firebase Auth]
   UI -->|ID token and encrypted envelopes| API[Express API]
   API -->|Verify token and revocation| Auth
   API -->|Mongoose transactions| DB[(MongoDB Atlas)]
@@ -75,7 +83,11 @@ Run each command inside the indicated project. Cloud credentials are unnecessary
 | Web | `npm run preview`, `npm run lint`, focused `npm run test:<name>` for crypto, password, kdf, session, cancellation, clock, resources and preview |
 | API | `npm start` after compilation, `npm run test:vault`. `npm run test:r2` writes and removes a real object. Use only with permission in an isolated bucket. |
 
-### Verification snapshot · 16 December 2026
+### v1.1.0 local checks
+
+287 web and 84 API tests passed (371 total). Both production builds passed. Simulated desktop and mobile Chrome flows do not verify live Google consent. See [verification scope](DEVELOPMENT_STATUS.md).
+
+### v1.0.0 verification snapshot · 16 December 2026
 
 | Evidence | Result |
 | --- | --- |

@@ -14,7 +14,7 @@ The design limits disclosure of vault contents after storage exposure and separa
 
 | Boundary | Protection and residual information |
 | --- | --- |
-| Firebase | Authenticates the email/password account. The browser SDK may persist sign-in state. A vault lock does not sign out Firebase. |
+| Firebase | Authenticates password and Google sign-ins. Linking requires account password reauthentication and targets the active UID. The app does not retain Google OAuth access tokens. The browser SDK may persist sign-in state. A vault lock does not sign out Firebase. |
 | API and Atlas | Verify token revocation, active account, vault state, ownership, size and schema. Store profile information, UID, record kinds, IDs, revisions, slots, timestamps, usage, cryptographic parameters, ciphertext and wrapped keys. Counts and activity remain observable. |
 | R2 | Stores encrypted bytes under opaque keys. Object lengths, timing and transfer metadata remain observable. Private signed URLs grant temporary access to a specific operation and key. Anyone holding one may reuse it until expiry. |
 | Browser | Holds plaintext while unlocked. Web Crypto, authenticated contexts, session cancellation and resource disposal reduce exposure. A malicious build, script, extension, compromised device or active debug session can still observe secrets. |
