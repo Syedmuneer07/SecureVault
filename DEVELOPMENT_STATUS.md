@@ -1,5 +1,14 @@
 ﻿# SecureVault development status
 
+## v1.1.0 — Google sign-in · 16 December 2026
+
+Implemented on feature/google-sign-in-v1.1.0 from the v1.0.0 tag. Pending Firebase enablement, Render policy updates, deployment and live testing. The previous 54 hosted checks apply only to v1.0.0.
+
+- Email/password and Google use the same ID-token observer, UID synchronization, vault setup and unlock guards. Settings uses password reauthentication and a short-lived single-use link action for the current UID.
+- Local suites passed 287 web and 84 API tests (371 total, including 19 new tests). Both production builds passed. The existing lazy password strength bundle warning remains.
+- Isolated headless Chrome at 1366×850 and 360×740 with mobile emulation exercised both pages using simulated Firebase and API responses. Checked duplicate clicks, cancelled popup, failed synchronization, logout, email forms and routing to setup or unlock. The real SDK attempted the Google helper load under local production headers with external hosts blocked. This covers startup and failure handling only.
+- Live Google consent, real provider linking, UID continuity, hosted CSP and physical devices remain open. Follow the [verification checklist](DEPLOYMENT.md#google-sign-in).
+
 ## Step 15C.3 — Complete · 16 December 2026
 
 SecureVault is deployed on Render Free. The owner verified 54/54 hosted checks, HTTP 200 on /health, all 29 header rules, Firebase and R2 origin settings, two-account isolation, desktop and mobile layouts and test data cleanup. The owner confirmed rotation and revocation of the exposed Atlas, R2 and Firebase Admin credentials.

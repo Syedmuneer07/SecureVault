@@ -1,3 +1,4 @@
+import { GoogleButton } from "../Components/GoogleButton";
 import { Brand, PasswordInput, Skeleton } from "../Components/UI";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -5,25 +6,22 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const Login = () => {
-  const { login, user, loading,syncError,logout } = useAuth();
+  const { login, user, loading, syncError, logout, pending } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
+    if (pending) return;
     setError("");
 
     try {
-      setSubmitting(true);
       await login(email.trim(), password);
     } catch {
       setError("Invalid email or password");
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -62,13 +60,14 @@ const Login = () => {
         <p>Your digital life. Privately secured.</p>
         <h1>Welcome back</h1>
         {error && <p role="alert">{error}</p>}
+        <GoogleButton onError={setError}/>
         <label htmlFor="email">Email address</label>
         <input type="email" id="email" autoComplete="email" placeholder="you@example.com"
           value={email} onChange={e => setEmail(e.target.value)} required/>
         <PasswordInput label="Account password" value={password} change={setPassword}/>
 
-        <button disabled={submitting}>
-          {submitting ? "Logging in..." : "Sign in"}
+        <button disabled={!!pending}>
+          {pending === "password" ? "Logging in..." : "Sign in"}
         </button>
 
         <p>

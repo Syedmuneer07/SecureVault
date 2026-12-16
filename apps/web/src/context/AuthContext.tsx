@@ -1,9 +1,11 @@
+import { authorizeLink, googleSignIn } from "../lib/firebase/google";
 import { authSession } from "../lib/security/authSession";
 const pendingKey = "securevault.logoutPending";
 import {
     createContext,
     useContext,
     useEffect,
+    useRef,
     useState,
   } from "react";
   
@@ -21,7 +23,12 @@ import {
   import { auth } from "../lib/firebase/auth";
   import { syncUserWithBackend } from "../services/user.service";
   
+  type Pending = "google" | "password" | "link";
+
   interface AuthContextType {
+    pending: Pending | null;
+    google: () => Promise<void>;
+    confirmLink: (password: string) => Promise<() => Promise<void>>;
     generation: number;
     user: User | null;
     loading: boolean;
@@ -91,28 +98,34 @@ import {
       };
     }, []);
 
-    const register = async (
-      email: string,
-      password: string
-    ) => {
-      await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
-    };
-  
-    const login = async (
-      email: string,
-      password: string
-    ) => {
-      await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
-    };
-  
+    const busy = useRef(false);
+    const [pending, setPending] = useState<Pending | null>(null);
+    async function run<T>(kind: Pending, action: () => Promise<T>): Promise<T> {
+      if (busy.current || authSession.signingOut || loading || syncError ||
+          (kind !== "link" && auth.currentUser)) throw new Error("Authentication unavailable");
+      busy.current = true;
+      setPending(kind);
+      try {
+        return await action();
+      } finally {
+        busy.current = false;
+        setPending(null);
+      }
+    }
+
+    const register = (email: string, password: string) => run("password", async () => {
+      await createUserWithEmailAndPassword(auth, email, password);
+    });
+    const login = (email: string, password: string) => run("password", async () => {
+      await signInWithEmailAndPassword(auth, email, password);
+    });
+    const google = () => run("google", googleSignIn);
+    const confirmLink = (password: string) => run("link", async () => {
+      if (!user) throw new Error("Sign in first");
+      const link = await authorizeLink(user, generation, password);
+      return () => run("link", link);
+    });
+
     const logout = async () => {
       if (authSession.signingOut && logoutState !== "failed") return;
       authSession.blockLogout();
@@ -156,6 +169,9 @@ import {
           user,
           loading,
           syncError,
+          pending,
+          google,
+          confirmLink,
           register,
           login,
           logout,
