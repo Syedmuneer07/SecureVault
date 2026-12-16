@@ -25,6 +25,16 @@ Use a long unique vault master password distinct from the Firebase password. A w
 
 Store the recovery key separately in a trusted offline location. Losing both unlock methods can make data unrecoverable. Resetting Firebase authentication or rotating a database password does not re-encrypt the vault. Suspected vault secret compromise requires an assessed migration and re-encryption plan. No automatic master-password or recovery-key replacement is provided.
 
+## Google sign-in and account linking
+
+Firebase authenticates the account. The API verifies Firebase ID tokens and scopes data to the UID. SecureVault never merges records by email. A Google sign-in supplies no vault key. New users create a separate master password and recovery key. Returning users unlock locally with their master password or recovery key.
+
+To add Google to a password account, unlock the original vault and confirm the account password in Settings. The app permits one link attempt within two minutes, checks the active user and session generation and checks the returned UID. These client checks cannot undo a provider operation already accepted by Firebase. If linking is interrupted, verify the connected methods before retrying. Only link an account you control.
+
+Firebase can resolve trusted provider identities without returning an account conflict. An email match alone cannot establish vault ownership. If an existing account unexpectedly reaches setup, stop and check the original UID with the operator. Never copy encrypted records between UIDs as a workaround.
+
+The app requests no Gmail or Drive scopes and does not store Google OAuth access tokens. Firebase can persist its own session. Signing out of SecureVault does not clear the browser's Google session. The popup depends on Google's script and the project auth iframe. Browser restrictions, blocked popups or network interruptions may prevent login. A compromised script or device could access an unlocked vault. These controls have not received independent security certification.
+
 ## Local handling
 
 - Lock and logout invalidate pending operations. BroadcastChannel and transient storage events provide best-effort cross-tab locking. Theme and logout flags are operational state. The application does not intentionally persist decrypted records in browser storage.

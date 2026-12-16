@@ -1,13 +1,12 @@
 ﻿# SecureVault development status
 
-## v1.1.0 — Google sign-in · 16 December 2026
+## Step 16 — Complete · v1.1.0 Google Sign-In · 16 December 2026
 
-Implemented on feature/google-sign-in-v1.1.0 from the v1.0.0 tag. Pending Firebase enablement, Render policy updates, deployment and live testing. The previous 54 hosted checks apply only to v1.0.0.
+Step 16H closes implementation and verification. The feature branch is an ancestor of main and its tree matches `262b3a8`, the last frontend deployment reported by the owner. Release preparation aligns the two package versions to 1.1.0 after that deployment. The tag and GitHub publication await approval.
 
-- Email/password and Google use the same ID-token observer, UID synchronization, vault setup and unlock guards. Settings uses password reauthentication and a short-lived single-use link action for the current UID.
-- Local suites passed 287 web and 84 API tests (371 total, including 19 new tests). Both production builds passed. The existing lazy password strength bundle warning remains.
-- Isolated headless Chrome at 1366×850 and 360×740 with mobile emulation exercised both pages using simulated Firebase and API responses. Checked duplicate clicks, cancelled popup, failed synchronization, logout, email forms and routing to setup or unlock. The real SDK attempted the Google helper load under local production headers with external hosts blocked. This covers startup and failure handling only.
-- Live Google consent, real provider linking, UID continuity, hosted CSP and physical devices remain open. Follow the [verification checklist](DEPLOYMENT.md#google-sign-in).
+**Local release checks.** 287 frontend tests and 84 API tests passed (371/371, including 19 Google regression tests). Both production builds and API environment validation passed. Both npm audits reported zero vulnerabilities. The lazy password strength chunk still triggers a size warning.
+
+**Owner verification.** 25/25 local and 37/37 hosted manual checks passed. The owner enabled Firebase Google authentication, updated 11 Render document policies and verified provider linking, UID continuity, existing records, account isolation, recovery and browser compatibility. The [release checklist](RELEASE_CHECKLIST.md) records scope and limitations. These results supersede the earlier simulated browser checks for release tracking.
 
 ## Step 15C.3 — Complete · 16 December 2026
 

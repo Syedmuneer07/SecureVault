@@ -12,13 +12,13 @@ This portfolio deployment uses Render Free. The first API request after inactivi
 
 A single account compromise or storage leak can expose a collection of personal documents and passwords. SecureVault gives authentication, encryption and storage distinct responsibilities. Firebase authenticates the account, the browser handles vault cryptography, and the API controls access to encrypted objects and metadata. Anyone controlling the delivered frontend or unlocked device can still access plaintext.
 
-## Sign in · v1.1.0 development
+## Sign in · v1.1.0
 
 Choose **Continue with Google** on Login or Register, or use email and password. A new account sets a master password and generates a recovery key. A returning user must unlock the existing vault. Google cannot recover vault keys.
 
 **Already have an email/password vault?** Sign in with your password first, unlock it and open **Settings → Account → Link Google**. Confirm your account password and choose a Google account you control. This adds a provider to the signed-in Firebase UID. Never create another vault to resolve a provider conflict.
 
-Google sign-in requires [Firebase and Render setup](DEPLOYMENT.md#google-sign-in). The live links and hosted checks describe v1.0.0 until the new version is deployed and verified.
+Both sign-in methods use the same vault after linking. If you unexpectedly see setup for an existing account, stop and verify your original sign-in method. See [Google configuration](DEPLOYMENT.md#google-sign-in) and [security limits](SECURITY.md#google-sign-in-and-account-linking).
 
 ## Product
 
@@ -62,7 +62,7 @@ npm --prefix apps/api ci --include=dev
 npm --prefix apps/web ci --include=dev
 ```
 
-Copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.example` to `apps/web/.env.local` only when the destination does not exist. Fill in the [configuration guide](DEPLOYMENT.md#configuration-reference). Development requires Firebase email/password authentication, an Admin file outside source control, transaction-capable MongoDB and private R2 with CORS for the local UI origin. Keep server credentials out of the frontend directory.
+Copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.example` to `apps/web/.env.local` only when the destination does not exist. Fill in the [configuration guide](DEPLOYMENT.md#configuration-reference). Development requires Firebase email/password authentication, the Google provider for popup testing, an Admin file outside source control, transaction-capable MongoDB and private R2 with CORS for the local UI origin. Keep server credentials out of the frontend directory.
 
 Run in separate terminals from the repository root.
 
@@ -83,21 +83,16 @@ Run each command inside the indicated project. Cloud credentials are unnecessary
 | Web | `npm run preview`, `npm run lint`, focused `npm run test:<name>` for crypto, password, kdf, session, cancellation, clock, resources and preview |
 | API | `npm start` after compilation, `npm run test:vault`. `npm run test:r2` writes and removes a real object. Use only with permission in an isolated bucket. |
 
-### v1.1.0 local checks
-
-287 web and 84 API tests passed (371 total). Both production builds passed. Simulated desktop and mobile Chrome flows do not verify live Google consent. See [verification scope](DEVELOPMENT_STATUS.md).
-
-### v1.0.0 verification snapshot · 16 December 2026
+### v1.1.0 verification
 
 | Evidence | Result |
 | --- | --- |
-| Local frontend suite | 268/268 passed |
-| Local backend suite | 84/84 passed |
-| Local total | 352/352 passed |
-| Local production builds | Web release and API passed |
-| Project owner's manual production checks | 54/54 passed |
+| Local automated tests | 287 frontend and 84 backend passed (371/371) |
+| Local production builds | Web and API passed |
+| Owner's manual checks | 25/25 local and 37/37 hosted |
+| Owner's device coverage | Desktop, Android Chrome and iPhone Safari |
 
-The earlier 336-test baseline included 68 API tests. The current suite includes 16 additional backend checks. The hosted checks are counted separately. See the [release checklist](RELEASE_CHECKLIST.md) and [changelog](CHANGELOG.md).
+The owner reported frontend deployment from `262b3a8`. See the [release notes](RELEASE_NOTES_v1.1.0.md), [checklist](RELEASE_CHECKLIST.md) and [changelog](CHANGELOG.md).
 
 ## Repository map
 

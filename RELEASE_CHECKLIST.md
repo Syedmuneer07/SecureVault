@@ -1,8 +1,32 @@
-# SecureVault v1.0.0 release checklist
+# SecureVault v1.1.0 release checklist
+
+## Step 16H · 16 December 2026
+
+### Independently executed local checks
+
+- [x] Confirmed main at `262b3a8` includes the complete feature branch. The v1.0.0 tag remains at `200d0a9`.
+- [x] Aligned both manifests and root lockfile metadata to 1.1.0. API v1 and encryption versions remain unchanged.
+- [x] Passed 287/287 web tests and 84/84 API tests, 371/371 total.
+- [x] Passed web release build, API build and API production configuration validation.
+- [x] Both npm audits reported zero known vulnerabilities at check time.
+- [x] Verified 11 matching document CSP rules, the built HTML fallback, relative documentation links and Git whitespace.
+- [x] Scanned tracked and non-ignored working files, locally reachable history and both build outputs. No configured secret or pattern matches were found. Ignored private files and external disclosures are outside this result.
+
+### Owner-confirmed manual checks
+
+- [x] 25/25 local and 37/37 hosted checks passed. The owner reported frontend deployment from `262b3a8`, Firebase Google enabled and all 11 Render document CSP rules updated.
+- [x] Google login and registration, master password setup, recovery key generation, returning unlock, wrong password rejection and recovery unlock.
+- [x] Password login, explicit provider linking, original UID and documents, links and credentials preserved, both methods working and verified/unverified email collisions handled.
+- [x] Popup cancellation and blocking, network retry, logout, account switching, cross-tab locking and two-account isolation.
+- [x] Desktop, Android Chrome and iPhone Safari authentication, document upload, preview and bulk ZIP download. No unexpected CSP or CORS violations. Disposable resources removed.
+
+The hosted results cover the reported deployment. The local release metadata update changes the displayed package version on the next build. No independent provider audit was performed.
+
+## Historical v1.0.0 results
 
 Step 15C.3 closed on 16 December 2026. The following evidence covers the portfolio deployment and local checkout.
 
-## Local closure checks
+### Local closure checks
 
 - [x] Frontend passed 268/268 tests across 21 files.
 - [x] API passed 84/84 tests across 7 files. The total is 352/352, up from the earlier 268 + 68 baseline.
@@ -11,7 +35,7 @@ Step 15C.3 closed on 16 December 2026. The following evidence covers the portfol
 - [x] Checked Git ignore rules for private environment and service-account files. A local pattern and configured-secret scan found no matches in the visible working files, reachable Git history or production bundles. This cannot exclude unknown secrets or external disclosures.
 - [x] Checked relative Markdown links and release documentation for consistency.
 
-## Hosted checks reported by the project owner
+### Hosted checks reported by the project owner
 
 - [x] 54/54 manual checks passed on Render. These are separate from the local automated tests.
 - [x] Verified authentication, encryption, recovery unlock, sessions, two-account isolation and desktop and mobile layouts.
@@ -20,10 +44,10 @@ Step 15C.3 closed on 16 December 2026. The following evidence covers the portfol
 - [x] Rotated exposed Atlas, R2 and Firebase Admin credentials and revoked previous credentials.
 - [x] Removed test accounts and dummy records.
 
-## Before publishing the tag
+## Before publishing v1.1.0
 
 - [ ] Review the exact staged files and ensure the intended release commit corresponds to the verified frontend and API revisions. Recheck any runtime differences.
-- [ ] Confirm the tag is unused locally and upstream. Create and review the annotated tag manually.
+- [ ] Confirm the tag is unused locally and upstream. Wait for approval, then create the annotated tag and publish the [release notes](RELEASE_NOTES_v1.1.0.md).
 
 ## Ongoing maintenance
 

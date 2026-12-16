@@ -14,7 +14,7 @@ The project owner confirmed the following Render Free deployment on 16 December 
 | Health | GET https://securevault-api-du8a.onrender.com/health returned HTTP 200 |
 | Static response headers | All 29 rules configured per owner |
 
-The owner reported 54/54 hosted checks passed and confirmed replacement and revocation of the exposed Atlas, private R2 and Firebase Admin credentials. See the [evidence and outstanding maintenance](RELEASE_CHECKLIST.md).
+For v1.0.0 the owner reported 54/54 hosted checks passed and confirmed replacement and revocation of the exposed Atlas, private R2 and Firebase Admin credentials. See the [evidence and outstanding maintenance](RELEASE_CHECKLIST.md).
 
 For future changes, stop release on suspected active credential exposure or failed security checks. Obtain approval for the target services, test accounts, data, cleanup, cost limits and rollback plan before live testing. Keep production validation enabled. Repeat the smoke tests after deployment.
 
@@ -109,11 +109,13 @@ Provide a dedicated Admin service identity with minimal Firebase Auth user looku
 
 ### Google sign-in
 
-The following v1.1.0 changes are pending operator approval and live verification. Keep Email/Password enabled. In Firebase Authentication → Sign-in method, enable Google, select the project support email and save. Keep one account per email address. Confirm the authorized domain `securevault-web-g6nt.onrender.com` and the web app's `VITE_FIREBASE_AUTH_DOMAIN=vault-a1b75.firebaseapp.com`. For a custom OAuth client, verify the exact redirect URI `https://vault-a1b75.firebaseapp.com/__/auth/handler`. Do not place a client secret in Vite. See [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) and [provider linking](https://firebase.google.com/docs/auth/web/account-linking).
+For v1.1.0 the owner confirmed that Google authentication is enabled alongside Email/Password and all 11 document CSP rules were updated. The last reported frontend deployment was `262b3a8`. All 37 hosted manual checks passed with no unexpected CSP or CORS violations on the tested flows. The following instructions document the configuration for future deployments.
+
+Keep Email/Password enabled. In Firebase Authentication → Sign-in method, enable Google, select the project support email and save. Keep one account per email address. Confirm the authorized domain `securevault-web-g6nt.onrender.com` and the web app's `VITE_FIREBASE_AUTH_DOMAIN=vault-a1b75.firebaseapp.com`. For a custom OAuth client, verify the exact redirect URI `https://vault-a1b75.firebaseapp.com/__/auth/handler`. Do not place a client secret in Vite. See [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) and [provider linking](https://firebase.google.com/docs/auth/web/account-linking).
 
 Replace the document CSP value on all 11 paths in the manual table below with the updated single line from render-csp.txt. The only additions are `https://apis.google.com` for script-src and `https://vault-a1b75.firebaseapp.com` for frame-src. The first loads Firebase's Google API helper in the page's trust boundary. The second allows the project-specific auth iframe. Popup navigation does not require accounts.google.com in connect-src. Keep the worker policy, blob previews, frame denial and rewrite. No opener isolation header is set in this Blueprint. Check for externally added Cross-Origin-Opener-Policy: same-origin if popup communication fails. Avoid adding a second CSP as both policies would apply. Rebuild the web app with the release gate enabled to refresh its meta policy.
 
-**Verification before rollout**
+**Repeat after authentication or hosting changes**
 
 1. Use disposable identities in desktop Chrome, Android Chrome and iOS Safari. Check both entry pages, cancellation, blocked popups, denied storage, offline retry and duplicate taps. Use a full browser when an embedded browser blocks OAuth.
 2. Complete new-user setup, save the recovery key privately and sign out. Return through Google, reject an incorrect master password, unlock correctly and separately test recovery. Verify lock propagation and logout across tabs.

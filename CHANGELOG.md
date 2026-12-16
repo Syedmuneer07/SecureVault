@@ -1,15 +1,17 @@
 # SecureVault changelog
 
-## v1.1.0 — Unreleased
+## v1.1.0 — Google Sign-In · 16 December 2026
 
 - Added a Google popup option to Login and Register alongside email and password.
 - Added explicit Google linking in Settings after password confirmation, with session and UID checks.
 - Added popup error guidance, shared request locking, regression tests and narrowly scoped Firebase popup CSP permissions.
-- Kept the existing vault setup, master password, recovery and encrypted ownership formats. [Provider and hosting setup](DEPLOYMENT.md#google-sign-in) is required before rollout.
+- Kept the existing vault setup, master password, recovery and encrypted ownership formats.
+- Updated the [Firebase and Render configuration](DEPLOYMENT.md#google-sign-in) and aligned both application package versions to 1.1.0. API routes remain under /api/v1.
+- Verified 371 automated tests and both builds locally. The owner confirmed 25 local and 37 hosted manual checks passed.
 
-## v1.0.0 — Release preparation, 16 December 2026
+## v1.0.0 — 16 December 2026
 
-First portfolio release candidate. The owner reports that the [Render deployment](DEPLOYMENT.md) is live. The owner confirmed the v1.0.0 tag.
+First portfolio release. The owner reports that the [Render deployment](DEPLOYMENT.md) is live. The owner confirmed the v1.0.0 tag.
 
 ### Vault and recovery
 
