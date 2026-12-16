@@ -1,6 +1,6 @@
 # Manual deployment runbook
 
-This is a reviewed configuration template for a future approved deployment. Creating or linking provider projects may trigger builds, publication or charges. No hostname below is an assigned service address.
+The Render service URLs below are confirmed. Use the existing dashboard services. Do not create duplicates. Saving provider settings can trigger builds or publication. Keep automatic deployment off until explicitly authorized.
 
 ## Release gate
 
@@ -47,7 +47,7 @@ Firebase web configuration is public. Review [API restrictions](https://firebase
 
 Review tracked and ignored files, lockfiles, audit results and push protection before publishing any source. Keep secret files outside the repository even when ignored. Require review of workflow and dependency changes. Protect the release branch. Disable provider auto-deploy and do not grant production secrets to PR previews. The GitHub workflow runs on pushes and pull requests with read-only contents permission, Node 24, lockfile installs, tests, builds and moderate-or-higher audit checks. It uses only synthetic frontend values and has no deployment step.
 
-Choose one exact stable frontend origin and one API origin, with no trailing slash. Reserve names manually before enabling public traffic. Use an isolated environment if the provider must allocate a hostname first. Never temporarily allow all origins. Domains, API routes and Firebase settings are case-sensitive configuration inputs.
+Use the confirmed origin mapping below without trailing slashes. Never temporarily allow all origins. Keep local development settings separate.
 
 ### Configuration reference
 
@@ -85,14 +85,14 @@ File cap, storage quota, request budgets and cleanup intervals are code constant
 
 ### Render origin mapping
 
-Use the assigned service hostnames from the dashboard. The angle-bracket names below are placeholders. Never assume the Blueprint service names are the assigned subdomains.
+These confirmed service origins are configured in render.yaml. For manually managed services, enter the same settings in the dashboard. Changing a local Blueprint does not update existing dashboard settings.
 
 | Setting | Required value |
 | --- | --- |
-| Firebase authorized domain | `<site>.onrender.com` without scheme, port or path. Keep authDomain from the Firebase web configuration. |
-| Web Service CLIENT_ORIGIN and private R2 AllowedOrigins | `https://<site>.onrender.com`, exactly, without trailing slash |
-| Static Site VITE_API_BASE_URL | `https://<api>.onrender.com/api/v1` |
-| CSP connect-src | Exact API origin without /api/v1 and the bucket's S3 origin. Do not use a shared onrender.com wildcard. |
+| Firebase authorized domain | `securevault-web-g6nt.onrender.com` without scheme, port or path. Keep authDomain from the Firebase web configuration. |
+| Web Service CLIENT_ORIGIN and private R2 AllowedOrigins | `https://securevault-web-g6nt.onrender.com`, exactly, without trailing slash |
+| Static Site VITE_API_BASE_URL | `https://securevault-api-du8a.onrender.com/api/v1` |
+| CSP connect-src | https://securevault-api-du8a.onrender.com and the existing bucket origin from apps/web/render-csp.txt. Do not use a shared onrender.com wildcard. |
 | Atlas network access | Only the Web Service's Render region outbound IP ranges or verified dedicated egress. The Static Site never connects to Atlas. |
 
 Use the existing Firebase project, Atlas cluster and private bucket for the planned portfolio. Confirm the intended database and bucket before first startup. Startup can build indexes and clean expired resources. Keep any separate staging tests isolated. Do not use shared production resources for destructive tests.
@@ -123,12 +123,12 @@ Do not run destructive index synchronization. Investigate duplicate or missing i
 
 Use the existing private bucket. Leave public development access and public custom domains disabled. Restrict the API token to Object Read & Write on that bucket with the listing access needed by startup and staging cleanup. Keep the secret access key server-side. Verify the actual S3 host used by the SDK matches the exact CSP host. The usual form is `https://<bucket>.<account-id>.r2.cloudflarestorage.com`. The API uses region auto and the account endpoint.
 
-Apply this [bucket CORS](https://developers.cloudflare.com/r2/buckets/cors/) template manually after replacing the reserved example origin. For development use a separate bucket with the exact development origin.
+Apply this [bucket CORS](https://developers.cloudflare.com/r2/buckets/cors/) rule manually after approval. Preserve any separately approved rules still required by other clients. For development use a separate bucket with the exact development origin.
 
 ```json
 [
   {
-    "AllowedOrigins": ["https://<site>.onrender.com"],
+    "AllowedOrigins": ["https://securevault-web-g6nt.onrender.com"],
     "AllowedMethods": ["GET", "PUT"],
     "AllowedHeaders": ["Content-Type", "Content-Length"],
     "ExposeHeaders": ["Content-Length", "Content-Type"],
@@ -154,12 +154,48 @@ Use [Render's Blueprint reference](https://render.com/docs/blueprint-spec) to re
 
 ## 8. Render Static Site
 
-1. After approval, choose **New → Static Site** from the same GitHub repository and reviewed branch. Set root `apps/web`, Node 24 via NODE_VERSION, SKIP_INSTALL_DEPS=true, SECUREVAULT_RELEASE=1, build `npm ci --include=dev && npm run build`, publish directory `dist` and Auto-Deploy Off. Configure the seven public VITE fields above only. No start command or paid instance is needed. See [Render Static Sites](https://render.com/docs/static-sites).
-2. If using **New → Blueprint** instead, select root `render.yaml` once for both services. Review the two resources, free pricing, secret prompts and manual Admin file requirement before confirming. Do not create duplicate services. Turn off Blueprint Auto Sync as well. Auto-Deploy Off does not prevent the initial build or a manual sync. If names cannot be reserved first, use the initial fail-closed configuration to obtain the assigned origins, then update settings and manually rebuild after approval. Never loosen CORS to bootstrap.
-3. Replace `https://api.example.invalid` and `https://bucket.account.r2.example.invalid` in **both** the documentPolicy line in `render.yaml` and `apps/web/render-csp.txt`. Use the exact origins from the mapping. Render [header values](https://render.com/docs/static-site-headers) are literal. CI checks the copies match because the Static Site build root excludes the parent Blueprint. The build enforces an HTTPS onrender.com API and standard R2 bucket URL. Review validation and policies together before introducing custom domains. For manual dashboard creation, copy all header rules from the Blueprint, expanding each documentPolicy alias to its full value. Configure **Redirects/Rewrites** with source `/*`, destination `/index.html`, action **Rewrite**. [Existing assets take priority](https://render.com/docs/redirects-rewrites). Missing asset paths may receive fallback HTML. Verify MIME types and nosniff. Hashed assets cache for one year and known HTML routes require revalidation. The release build also inserts a CSP meta element for unlisted fallback URLs. Frame denial uses HTTP headers.
+1. Open the existing Render Static Site settings. Confirm root apps/web, NODE_VERSION=24, SKIP_INSTALL_DEPS=true, SECUREVAULT_RELEASE=1, build command npm ci --include=dev && npm run build, publish directory dist and Auto-Deploy Off. Configure VITE_API_BASE_URL and the six public Firebase settings only. Do not add server secrets.
+2. For these existing services, check dashboard settings directly. If already managed by a Blueprint, review its change preview and keep Auto Sync disabled. Do not create a second pair of services.
+3. The confirmed API origin and bucket origin are already in render.yaml and apps/web/render-csp.txt. Render [header values](https://render.com/docs/static-site-headers) are literal. CI checks the copies match because the Static Site build root excludes the parent Blueprint. The build enforces an HTTPS onrender.com API and standard R2 bucket URL. Review validation and policies together before introducing custom domains. For manual dashboard creation, copy all header rules from the Blueprint, expanding each documentPolicy alias to its full value. Configure **Redirects/Rewrites** with source `/*`, destination `/index.html`, action **Rewrite**. [Existing assets take priority](https://render.com/docs/redirects-rewrites). Missing asset paths may receive fallback HTML. Verify MIME types and nosniff. Hashed assets cache for one year and known HTML routes require revalidation. The release build also inserts a CSP meta element for unlisted fallback URLs. Frame denial uses HTTP headers.
 4. Confirm delivered headers on HTML, hashed assets and both worker scripts. Require HTTPS, HSTS, nosniff, DENY framing, no-referrer and restricted device permissions. Document CSP restricts scripts, styles, fonts and workers to self, frames to blob previews, images to self and blob, and connections to self, Identity Toolkit, Secure Token, API and R2. No inline script or general evaluation exception. Only the Argon2 worker response allows wasm-unsafe-eval to compile its WebAssembly. Check the hashed worker name continues to match the header rule. The API sends a separate restrictive Helmet policy.
 5. Email/password [Firebase initialization](https://firebase.google.com/docs/auth/web/custom-dependencies) retains IndexedDB, local and session persistence options without an OAuth popup resolver. Zod runs without dynamic code generation. If additional Firebase services, reCAPTCHA or providers become required, test them separately and review exact origins before changing CSP. Do not broadly permit third-party scripts.
 6. Confirm direct visits to /dashboard, /documents, /links, /credentials, /favourites, /settings, /vault/setup and /vault/unlock enforce sign-in and vault guards after a hard reload. Check login and registration rendering. Never substitute routing rules for API access control.
+
+### Manual Static Site headers
+
+In the existing Static Site, add one header per path and name. Replace conflicting rules. Copy values without YAML quoting. Use the entire single line in [render-csp.txt](apps/web/render-csp.txt) wherever the table specifies document policy. To copy it from PowerShell at the repository root run:
+
+```powershell
+Set-Clipboard -Value (Get-Content -Raw apps/web/render-csp.txt).Trim()
+```
+
+| Path | Header | Value |
+| --- | --- | --- |
+| `/*` | X-Content-Type-Options | `nosniff` |
+| `/*` | X-Frame-Options | `DENY` |
+| `/*` | Referrer-Policy | `no-referrer` |
+| `/*` | Permissions-Policy | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` |
+| `/*` | Strict-Transport-Security | `max-age=31536000` |
+| `/assets/*` | Cache-Control | `public, max-age=31536000, immutable` |
+| `/assets/argon2.worker-*.js` | Content-Security-Policy | `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'` |
+| Each path below | Cache-Control | `no-cache` |
+| Each path below | Content-Security-Policy | Document policy copied above |
+
+```text
+/
+/index.html
+/login*
+/register*
+/dashboard*
+/documents*
+/credentials*
+/links*
+/favourites*
+/settings*
+/vault/*
+```
+
+Keep the document CSP off the worker paths. Do not add a global CSP rule. The rewrite is source `/*`, destination `/index.html`, action **Rewrite**.
 
 ## 9. Approved staging and production smoke tests
 

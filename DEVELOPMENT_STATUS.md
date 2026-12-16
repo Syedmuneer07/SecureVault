@@ -1,6 +1,14 @@
 ﻿# SecureVault development status
 
-## Current checkpoint — Step 15C.2 Render-only portfolio configuration
+## Current checkpoint — Render origin alignment
+
+The confirmed dashboard settings and exact header rules are in [DEPLOYMENT.md](DEPLOYMENT.md). The Blueprint and frontend policy use the confirmed backend origin and original R2 host. Local development values remain unchanged.
+
+The local release build with SECUREVAULT_RELEASE=1 and the confirmed API URL passed, as did backend compilation and all 336 tests (268 web and 68 API). Production-mode local CORS preflight accepted the frontend and denied an unrelated origin. Local Chrome verified SPA navigation and a separate mocked fixture exercised the worker and preview policies. Hosted deployment and end-to-end connectivity remain unverified.
+
+**Release blocked.** The Atlas password and R2 key pair exposed outside Git still require replacement and revocation. No credentials or provider settings were changed.
+
+## Historical checkpoint — Step 15C.2 Render-only portfolio configuration
 
 16 December 2026. Both services now target Render. The Static Site builds apps/web with Node 24 and publishes dist. The Free Web Service runs apps/api with its existing health check and graceful shutdown. Automatic deployments are off for both. The existing GitHub repository, Firebase project, MongoDB Atlas cluster and private R2 bucket remain the intended dependencies. No cloud resources were created or changed.
 
