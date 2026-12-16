@@ -47,10 +47,17 @@ for (const cidr of env.trustedProxies) {
 
 const origin = URL.parse(env.clientOrigin);
 // This portfolio uses separate Render subdomains. Keep local development unchanged.
-if (process.env.RENDER === "true" && (env.nodeEnv !== "production" ||
-    !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(env.clientOrigin) ||
-    origin?.hostname === process.env.RENDER_EXTERNAL_HOSTNAME)) {
-  throw new Error("Expected the exact Render Static Site origin");
+if (process.env.RENDER === "true") {
+  if (env.nodeEnv !== "production")
+    throw new Error("Render requires NODE_ENV=production");
+  if (!process.env.CLIENT_ORIGIN)
+    throw new Error("CLIENT_ORIGIN is missing on the Render Web Service");
+  if (env.clientOrigin !== env.clientOrigin.trim() || /["']/.test(env.clientOrigin))
+    throw new Error("Remove surrounding whitespace and quotes from CLIENT_ORIGIN");
+  if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(env.clientOrigin))
+    throw new Error("CLIENT_ORIGIN must be the HTTPS Render Static Site origin without a path or trailing slash");
+  if (origin?.hostname === process.env.RENDER_EXTERNAL_HOSTNAME)
+    throw new Error("CLIENT_ORIGIN points to this Web Service instead of the Static Site");
 }
 if (!origin || origin.origin !== env.clientOrigin || !["http:", "https:"].includes(origin.protocol) ||
     !["production","development","test"].includes(env.nodeEnv) ||
