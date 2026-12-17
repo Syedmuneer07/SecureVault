@@ -1,5 +1,13 @@
 # SecureVault changelog
 
+## v1.1.1 — Security & Deployment Hardening · Pending publication
+
+- Documented the production fix for a document CSP that blocked WebAssembly in the Argon2 worker. Automated checks now detect overlapping policies, missing workers and incorrect MIME types.
+- Updated Vite from 8.3.6 to 8.3.7 for CVE-2026-140097 and added a development-only YAML parser for the Render Blueprint.
+- Added 35 regression cases for deployment rules, security headers, immutable assets and release freshness. Hosted checks accept the stronger Render HSTS and a five-minute shared cache only on verified public HTML.
+- Added SHA-256 release fingerprints and byte comparisons. Enforced LF for public SVGs so Windows and Linux checkouts use consistent source bytes.
+- Kept API v1, vault encryption, KDF parameters, recovery formats, authentication, ownership and database schemas unchanged. See the [release notes](RELEASE_NOTES_v1.1.1.md).
+
 ## v1.1.0 — Google Sign-In · 16 December 2026
 
 - Added a Google popup option to Login and Register alongside email and password.

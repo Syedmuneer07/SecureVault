@@ -1,4 +1,23 @@
-# SecureVault v1.1.0 release checklist
+# SecureVault v1.1.1 release checklist
+
+## Step 17G · 17 December 2026
+
+- [x] Confirmed v1.0.0 and v1.1.0 tags remain intact. Aligned both packages and lockfiles to 1.1.1.
+- [x] Reviewed the SVG-only LF rule, build checker, policy helpers, hosted verifier and both deployment test files. Include all five apps/web/scripts files and .gitattributes in the reviewed commit.
+- [x] Clean installs, 322 web and 84 API tests, both production builds, configuration validation, local worker checks and three npm audits passed. See [run details](DEVELOPMENT_STATUS.md) for a transient test failure and rerun.
+- [x] Matched the workspace and clean Windows build fingerprints. Verified ignore rules, scanned release files and history, checked links and whitespace.
+- [x] Rechecked the published v1.1.0 reference. Candidate hosted checks correctly failed before deployment.
+
+### Approval and publication gates
+
+- [ ] Obtain approval. Review all intended files, including untracked files. Confirm v1.1.1 is unused upstream. Keep existing tags.
+- [ ] After approval, verify the exact committed revision in a clean Linux environment with Node 24, including both suites, release builds and fingerprint comparison. Investigate any mismatch before deploying.
+- [ ] Preserve the known-good deployment, settings and trusted v1.1.0 reference. Deploy the compatible API first, verify health and CORS, then deploy the static site at the same approved revision.
+- [ ] Run both [hosted checks](DEPLOYMENT.md#step-17f-approved-document-cache-exception) from independent locations using the trusted candidate build. Require all 12 documents, every hashed asset, both SVGs and correct worker headers.
+- [ ] Use disposable accounts to test email/password and Google sign-in, linking and UID continuity, setup, incorrect and correct unlock, recovery, cross-tab lock, logout and account isolation. Check document upload, preview, download, ZIP extraction, records, mobile layouts and deep links. Remove only test fixtures.
+- [ ] Record results. On failure, follow the [rollback procedure](DEPLOYMENT.md#operations-and-rollback). With publication approval, tag only the verified commit and publish the [release notes](RELEASE_NOTES_v1.1.1.md).
+
+## Historical v1.1.0 results
 
 ## Step 16H · 16 December 2026
 
@@ -43,11 +62,6 @@ Step 15C.3 closed on 16 December 2026. The following evidence covers the portfol
 - [x] Confirmed HTTP 200 from [API health](https://securevault-api-du8a.onrender.com/health), 29 header rules, Firebase authorized domain and production R2 CORS.
 - [x] Rotated exposed Atlas, R2 and Firebase Admin credentials and revoked previous credentials.
 - [x] Removed test accounts and dummy records.
-
-## Before publishing v1.1.0
-
-- [ ] Review the exact staged files and ensure the intended release commit corresponds to the verified frontend and API revisions. Recheck any runtime differences.
-- [ ] Confirm the tag is unused locally and upstream. Wait for approval, then create the annotated tag and publish the [release notes](RELEASE_NOTES_v1.1.0.md).
 
 ## Ongoing maintenance
 

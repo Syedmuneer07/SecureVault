@@ -1,11 +1,13 @@
 {
   "name": "web",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
  "scripts": {
   "dev": "vite",
-  "build": "tsc -b && vite build",
+  "build": "tsc -b && vite build && node scripts/check-worker.mjs",
+    "check:hosted-csp": "node scripts/check-worker.mjs --hosted",
+    "check:hosted-headers": "node scripts/check-worker.mjs --hosted --headers",
   "lint": "eslint .",
   "preview": "vite preview",
   "test": "vitest run",
@@ -40,7 +42,8 @@
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.90.0",
     "typescript": "~7.0.2",
-    "vite": "^8.3.6",
-    "vitest": "^5.1.2"
+    "vite": "^8.3.7",
+    "vitest": "^5.1.2",
+    "yaml": "2.9.0"
   }
 }

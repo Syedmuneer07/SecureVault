@@ -2,6 +2,10 @@
 
 ## Release gate
 
+For v1.1.1, follow the [release checklist](RELEASE_CHECKLIST.md). Record the trusted revision and SHA-256 fingerprint before promotion. A metadata change can alter Settings and the entry script. The v1.1.0 deployment passed its own checks. The candidate correctly fails against that older deployment until the new assets exist. Never reuse the prior fingerprint to clear a new build.
+
+Confirm Node 24 Linux builds before rollout. Include .gitattributes and all files under apps/web/scripts. Render needs the build-time scripts inside apps/web. Run hosted checks from the full repository because they also read render.yaml. Use exactly the public configuration from the approved build. Preserve the previous static release and backend revision for rollback.
+
 The project owner confirmed the following Render Free deployment on 16 December 2026. Use the remaining sections to reproduce the configuration or recover a service.
 
 | Component | Production setting |
@@ -177,7 +181,7 @@ Use [Render's Blueprint reference](https://render.com/docs/blueprint-spec) to re
 1. Open the existing Render Static Site settings. Confirm root apps/web, NODE_VERSION=24, SKIP_INSTALL_DEPS=true, SECUREVAULT_RELEASE=1, build command npm ci --include=dev && npm run build, publish directory dist and Auto-Deploy Off. Configure VITE_API_BASE_URL and the six public Firebase settings only. Do not add server secrets.
 2. For these existing services, check dashboard settings directly. If already managed by a Blueprint, review its change preview and keep Auto Sync disabled. Do not create a second pair of services.
 3. The confirmed API origin and bucket origin are already in render.yaml and apps/web/render-csp.txt. Render [header values](https://render.com/docs/static-site-headers) are literal. CI checks the copies match because the Static Site build root excludes the parent Blueprint. The build enforces an HTTPS onrender.com API and standard R2 bucket URL. Review validation and policies together before introducing custom domains. For manual dashboard creation, copy all header rules from the Blueprint, expanding each documentPolicy alias to its full value. Configure **Redirects/Rewrites** with source `/*`, destination `/index.html`, action **Rewrite**. [Existing assets take priority](https://render.com/docs/redirects-rewrites). Missing asset paths may receive fallback HTML. Verify MIME types and nosniff. Hashed assets cache for one year and known HTML routes require revalidation. The release build also inserts a CSP meta element for unlisted fallback URLs. Frame denial uses HTTP headers.
-4. Confirm delivered headers on HTML, hashed assets and both worker scripts. Require HTTPS, HSTS, nosniff, DENY framing, no-referrer and restricted device permissions. Document CSP restricts scripts, styles, fonts and workers to self, frames to blob previews, images to self and blob, and connections to self, Identity Toolkit, Secure Token, API and R2. No inline script or general evaluation exception. Only the Argon2 worker response allows wasm-unsafe-eval to compile its WebAssembly. Check the hashed worker name continues to match the header rule. The API sends a separate restrictive Helmet policy.
+4. Confirm delivered headers on HTML, hashed assets and both worker scripts. Require HTTPS, HSTS, nosniff, DENY framing, no-referrer and restricted device permissions. Document CSP limits scripts to self and the Google helper, styles, fonts and workers to self, frames to blob previews and the Firebase auth domain, images to self and blob, and connections to self, Identity Toolkit, Secure Token, API and R2. No inline script or general evaluation exception. Only the Argon2 worker response allows wasm-unsafe-eval to compile its WebAssembly. Check the hashed worker name continues to match the header rule. The API sends a separate restrictive Helmet policy.
 5. The SDK receives its popup resolver only on Google actions. Verify the [Google sign-in settings](#google-sign-in) and check the deployed CSP and fallback meta policy together.
 6. Confirm direct visits to /dashboard, /documents, /links, /credentials, /favourites, /settings, /vault/setup and /vault/unlock enforce sign-in and vault guards after a hard reload. Check login and registration rendering. Never substitute routing rules for API access control.
 
@@ -217,6 +221,104 @@ Set-Clipboard -Value (Get-Content -Raw apps/web/render-csp.txt).Trim()
 
 Keep the document CSP off the worker paths. Do not add a global CSP rule. The rewrite is source `/*`, destination `/index.html`, action **Rewrite**.
 
+### Argon2 incident and release checks · 17 December 2026
+
+The owner traced failed vault creation and unlocking to the document CSP on the Argon2 worker. The script downloaded successfully, but its response policy blocked WebAssembly compilation. The owner corrected the Render Static Site headers. Keep the 11 document policies above and exactly one CSP for `/assets/argon2.worker-*.js`.
+
+```text
+default-src 'none'; script-src 'self' 'wasm-unsafe-eval'
+```
+
+Remove overlapping document CSP rules from `/*`, `/assets/*` or JavaScript paths. Multiple enforced policies apply together, so adding a worker policy cannot override another policy that blocks compilation. Keep global non-CSP protections and asset cache rules. Never add WASM permissions to the document or allow general string evaluation. See [Render header paths](https://render.com/docs/static-site-headers) and [worker CSP behavior](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy#csp_in_workers).
+
+Run the following from the repository root with Node 24 and development dependencies installed.
+
+```sh
+npm --prefix apps/web test
+npm --prefix apps/web run build
+npm --prefix apps/web run check:hosted-csp
+npm --prefix apps/web run check:hosted-headers
+```
+
+Use the production environment and `SECUREVAULT_RELEASE=1` for a release build. Tests resolve YAML aliases and verify header scope and cache values. The build checks that the entry script references the emitted hashed worker. If bundling changes, inspect the emitted files and update discovery and Render paths together. Never pin a hash.
+
+Both hosted commands use the local release build and read-only public requests. The CSP check verifies the homepage, entry script, worker and release assets. The full check also verifies every approved public document and compares effective headers against the Blueprint. A passing CSP check alone does not establish full header parity or successful key derivation.
+
+### Step 17F approved document cache exception
+
+Keep `Cache-Control: no-cache` in render.yaml and the Render dashboard. The only approved alternative is exactly `public, max-age=0, s-maxage=300`. It applies exclusively to the public Static Site at https://securevault-web-g6nt.onrender.com and these exact paths.
+
+```text
+/               /index.html    /login        /register
+/dashboard      /documents     /credentials  /links
+/favourites     /settings      /vault/setup  /vault/unlock
+```
+
+No prefix, wildcard, query string, redirect, other origin or additional route inherits approval. Require HTTP 200, HTML MIME, no Set-Cookie, an exact byte match to the trusted release shell and all required security headers. Missing, conflicting and additional cache directives fail. Never extend this policy to API responses, vault metadata, private R2 objects or decrypted data. Every hashed asset requires the exact immutable cache policy and a byte match. Public SVGs outside /assets/ are checked for integrity separately. Git enforces LF on those SVGs because Vite copies them verbatim.
+
+**Mandatory release procedure**
+
+1. Use a trusted checkout of the intended revision with the actual production frontend configuration. Run the commands below from the repository root with Node 24. Do not copy the hosted site into dist. A release build records a SHA-256 fingerprint over the relative paths and bytes of index.html, the hashed assets and public SVGs in `apps/web/node_modules/.securevault-release.sha256`, outside the published directory. Preserve that build and fingerprint together. A clean dependency install removes the fingerprint.
+
+```powershell
+npm.cmd --prefix apps/web ci --include=dev
+if ($LASTEXITCODE) { throw "Installation failed" }
+$env:SECUREVAULT_RELEASE = "1"
+$env:VITE_API_BASE_URL = "https://securevault-api-du8a.onrender.com/api/v1"
+npm.cmd --prefix apps/web run build
+if ($LASTEXITCODE) { throw "Release build failed" }
+Get-Content apps/web/node_modules/.securevault-release.sha256
+```
+
+2. Record the revision and fingerprint with the release evidence. Immediately after an approved deployment run both checks from the same build. Repeat from independent network locations with the same trusted fingerprint. A missing or changed reference is a failure. The local fingerprint detects changes to the build but cannot authenticate a compromised builder or tell whether the operator chose the correct revision.
+
+```powershell
+npm.cmd --prefix apps/web run check:hosted-csp
+if ($LASTEXITCODE) { throw "Hosted CSP check failed" }
+npm.cmd --prefix apps/web run check:hosted-headers
+if ($LASTEXITCODE) { throw "Hosted release verification failed" }
+```
+
+3. Require matching fingerprints, the complete asset set, all 12 documents and zero failures. Record repository matches and approved exceptions separately. Stop on stale HTML, a missing or changed file, cookie, redirect, unexpected cache policy or security mismatch. Investigate deployment identity and CDN invalidation before clearance. Do not relax a check to accommodate a stale response.
+
+The exception permits zero browser freshness and up to five minutes of shared reuse. Stale HTML can delay security fixes or reference older chunks. A successful check covers only the sampled edge and time. Repeat after the shared freshness interval if investigating inconsistent edges.
+
+### Step 17E Vite development server patch · 17 December 2026
+
+Use the updated frontend lockfile and restart any previously running development server after installing dependencies. [CVE-2026-140097](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) affects Vite 8.3.0 through 8.3.6 on the 8.3 line. The lockfile selects 8.3.7 and Rolldown 1.2.19. Keep development servers bound to trusted local interfaces. Render publishes the static dist directory and does not need a Vite development server.
+
+From the repository root, verify the resolved toolchain before building with the production settings above.
+
+```sh
+npm --prefix apps/web ci --include=dev
+npm --prefix apps/web ls vite rolldown @vitejs/plugin-react vitest react react-dom typescript
+npm --prefix apps/web audit
+npm --prefix apps/web audit --omit=dev
+npm --prefix apps/api audit
+```
+
+Repeat the worker and hosted checks above. The dependency patch does not resolve or waive the document caching discrepancy below.
+
+### Step 17D hosted header audit · 17 December 2026
+
+After the owner's corrections, all sampled security headers passed. Keep the existing Blueprint and dashboard CSP rules. The full check accepts the exact one-year HSTS baseline or the explicitly approved ten-year policy below. It still fails on the 12 HTML responses.
+
+| Header and scope | Blueprint | Observed |
+| --- | --- | --- |
+| Strict-Transport-Security, all 14 paths | `max-age=31536000` | `max-age=315360000; includeSubdomains; preload` |
+| Cache-Control, 12 HTML paths | `no-cache` | `public, max-age=0, s-maxage=300` |
+| Cache-Control, entry script and worker | `public, max-age=31536000, immutable` | Same |
+
+Ordinary and unique-query requests initially shared CDN hits and similar ages. After expiry, all 12 documents returned the same policy on EXPIRED responses. New paths under /login and /vault returned the same SPA entry and policy on MISS. Query strings alone did not force fresh responses. These results rule out a stale hit as the sole cause. They cannot distinguish missing or overlapping dashboard rules from handling at the Render edge.
+
+The browser freshness lifetime is zero, but a shared cache may reuse HTML for 300 seconds without validation. This fails the intended [HTTP revalidation requirement](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.4). [Render documents deploy invalidation](https://render.com/docs/static-sites#immediate-cache-invalidation), which does not guarantee revalidation on every reuse.
+
+1. Compare the active Static Site [header rules](https://render.com/docs/static-site-headers) with all 11 document patterns above. Verify a single Cache-Control rule per pattern, including /index.html and /vault/*, and check for conflicting defaults or broader rules. Do not change the immutable asset rule.
+2. If the saved configuration matches, ask Render to confirm how rewritten HTML and custom cache rules interact. Supply sanitized response headers and timestamps for an expired route and a fresh miss. Repeat the two hosted checks after approved changes.
+3. Step 17F supersedes the previous strict comparison for verified public HTML only. The preferred configuration remains unchanged.
+
+The build rejects unversioned filenames under /assets/ and copied public assets there. Vite generates hash suffixes. The name check alone cannot prove the bytes match, so compare deployed assets with the corresponding release build when auditing. The two public SVG files outside /assets/ are outside this rule.
+
 ## 9. Approved staging and production smoke tests
 
 Use two newly created, identifiable disposable accounts with no personal files. Record sanitized outcomes and the exact revision. Never copy real signed URLs, email addresses or tokens into reports.
@@ -229,6 +331,8 @@ Use two newly created, identifiable disposable accounts with no personal files. 
 - Remove only test-created resources through authorized controls. Verify those exact Firebase UIDs, database rows and object keys are gone. Stop rollout on any failed check.
 
 ## Operations and rollback
+
+For v1.1.1, stop promotion on a failed hosted check, unexpected cache policy, worker error or authentication regression. Restore the last verified static deployment and, if needed, its matching API deployment. Retain corrected worker headers and current credentials. Use the archived v1.1.0 reference with the trusted verification tools. Repeat health, CORS, hosted integrity and manual smoke checks. No database or vault format rollback is expected.
 
 **Free portfolio operation.** The Render Static Site can load while the Render backend sleeps. Allow time for the first API call and database reconnection. After a timeout, check health and refresh account or document state before retrying a write. Do not schedule artificial keep-alive requests. While asleep the API cannot release expired upload reservations, retry pending deletes or sweep abandoned objects. These can temporarily consume quota and storage beyond their expected deadlines. The worker resumes on startup and processes limited batches. Atlas draft TTL is independent of the API process. Confirm cleanup catches up after idle periods. Use synthetic demo data and review usage on the existing Atlas, Firebase and R2 accounts. Free hosting does not cap charges on those services.
 

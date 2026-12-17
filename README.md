@@ -12,7 +12,7 @@ This portfolio deployment uses Render Free. The first API request after inactivi
 
 A single account compromise or storage leak can expose a collection of personal documents and passwords. SecureVault gives authentication, encryption and storage distinct responsibilities. Firebase authenticates the account, the browser handles vault cryptography, and the API controls access to encrypted objects and metadata. Anyone controlling the delivered frontend or unlocked device can still access plaintext.
 
-## Sign in · v1.1.0
+## Sign in
 
 Choose **Continue with Google** on Login or Register, or use email and password. A new account sets a master password and generates a recovery key. A returning user must unlock the existing vault. Google cannot recover vault keys.
 
@@ -82,6 +82,12 @@ Run each command inside the indicated project. Cloud credentials are unnecessary
 | Both | `npm ci --include=dev`, `npm run dev`, `npm test`, `npm run build`, `npm audit` |
 | Web | `npm run preview`, `npm run lint`, focused `npm run test:<name>` for crypto, password, kdf, session, cancellation, clock, resources and preview |
 | API | `npm start` after compilation, `npm run test:vault`. `npm run test:r2` writes and removes a real object. Use only with permission in an isolated bucket. |
+
+### v1.1.1 · Security & Deployment Hardening
+
+The [release candidate](RELEASE_NOTES_v1.1.1.md) updates Vite to 8.3.7 and adds 35 deployment regression cases. The local suites passed 322 frontend and 84 backend tests (406 total). The [release checklist](RELEASE_CHECKLIST.md) separates these results from live verification of the published v1.1.0 site.
+
+The build checks hashed assets and worker discovery. After deployment, run both hosted checks against the intended release build. They compare the public shell and assets byte for byte, verify the Argon2 worker CSP and enforce a narrow public HTML cache exception. See the [deployment procedure](DEPLOYMENT.md#step-17f-approved-document-cache-exception).
 
 ### v1.1.0 verification
 

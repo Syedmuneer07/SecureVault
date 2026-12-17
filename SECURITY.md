@@ -45,6 +45,10 @@ The app requests no Gmail or Drive scopes and does not store Google OAuth access
 
 ## Maintenance and release
 
+Use the reviewed lockfile with Vite 8.3.7 or a compatible patched version. The development server must stay off untrusted networks. Validate the Argon2 worker response separately from document CSP. Only the worker may compile WebAssembly under its scoped policy.
+
+Treat the [release fingerprint](DEPLOYMENT.md#step-17f-approved-document-cache-exception) as evidence of file equality. It is unsigned. Record it with the reviewed revision outside the deployment and protect both build and receipt. A compromised builder can replace both. Never generate the reference from downloaded production files. The five-minute CDN allowance covers only the enumerated public HTML shells and can delay a security update. It never applies to the API, authenticated metadata, decrypted data or private storage.
+
 Keep the Render Static Site separate from the Web Service. Never share a backend environment group with the static build. Use the exact site origin in API and R2 CORS and its hostname in Firebase. Keep automatic deployments and Blueprint auto-sync off pending review. The HTML policy is mirrored inside the web build root to cover fallback URLs. Validate the served policy and worker-specific headers after deployment.
 
 Review lockfile changes, run clean installs, tests, builds and npm audits in both project roots and assess advisory reachability. A clean audit is a snapshot. Review dependency updates before merging. Keep CI read-only and protect the production branch. Do not expose production secrets to pull requests, Vite, build logs or diagnostic artifacts.

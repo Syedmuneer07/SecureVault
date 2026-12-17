@@ -1,5 +1,47 @@
 ﻿# SecureVault development status
 
+## Step 17G · v1.1.1 Security & Deployment Hardening · 17 December 2026
+
+Release candidate pending approval. The published v1.1.0 tag remains at 0f33ac8. Both application manifests and root lockfile versions are 1.1.1. No changes to API v1, authentication, UID ownership, database schemas, KDF parameters or vault and recovery formats.
+
+**Published reference.** Before the version bump, both hosted commands passed against the Step 17F v1.1.0 reference below. Those checks covered 12 HTML routes, 29 immutable assets and two SVGs. The historical 15/15 manual production checks were reported by the owner.
+
+**Candidate.** The workspace and isolated LF-normalized build produced the same SHA-256 fingerprint, `5a02b6ae1a3d6cbc65968d9005f428526c18de021629842762c7e180e2b9d8b3`. The isolated copy included the intended untracked scripts and used clean npm ci installs on Windows with Node 24. Case-sensitive imports and Linux binding entries were checked. Native Linux execution remains pending. Both production builds and API configuration validation passed. Local Chrome exercised Argon2 and ZIP with synthetic data.
+
+Final results were 322 frontend and 84 backend tests passed (406 total, 35 more than v1.1.0). A repeated run timed out on one mocked upload and failed a cancellation assertion. The affected file passed 4/4 in isolation and the full rerun passed without timeout changes. All three npm audits reported zero known vulnerabilities at check time. The lazy password strength chunk warning remains.
+
+**Hosted gate still open.** The version displayed in Settings changed the bundle graph. The live site references index-CApZqQdE.js while this build references index-FBLsHVyc.js. Both candidate checks exited 1 on the undeployed AppShell-D2EyhQTA.js (HTTP 404). The validator now reports HTTP status before header differences on error pages. Do not publish until the [release checklist](RELEASE_CHECKLIST.md) passes after authorized deployment.
+
+## Step 17F · Approved public HTML cache exception verified · 17 December 2026
+
+The owner approved exactly `public, max-age=0, s-maxage=300` for 12 enumerated public SPA documents. The preferred `no-cache` rules remain in render.yaml. Both policies require HTTP 200, HTML MIME, exact route and origin, no redirect or Set-Cookie, required security headers and byte equality with the intended release shell. API responses, private storage and decrypted content are outside this exception.
+
+Both read-only hosted checks passed from one network location against release SHA-256 `a6da684abd3fe4b985af1cbf64be3328e18956bc8451be9451d8bbafe7aa3a65`. All 12 documents used the approved exception and zero used the preferred policy. The 29 hashed assets matched the build and immutable policy. Both public SVGs matched. All 43 responses used the approved stronger Render HSTS. The first check caught mixed Windows line endings in the local favicon. Pinning public SVGs to LF preserved tracked bytes and strict comparisons.
+
+Local checks passed 322 web and 84 API tests (406 total, 26 new cases), both production builds and all three npm audits. The existing Vite chunk size warning remains. Earlier cache failures are historical. Shared HTML can still be reused for five minutes. Follow the [mandatory release procedure](DEPLOYMENT.md#step-17f-approved-document-cache-exception) after every deployment. No deployment or multi-location verification occurred in this run.
+
+## Step 17E · Vite security patch verified · 17 December 2026
+
+The frontend now requires Vite ^8.3.7 and locks 8.3.7, the first patched 8.3 release for [CVE-2026-140097](https://github.com/advisories/GHSA-p4f5-76q4-ffq7). The installed 8.3.6 was affected. The published package requires Rolldown ~1.2.18 and the lockfile resolves 1.2.19 with matching platform bindings. No application dependency or protocol changes were needed.
+
+After a clean frontend install, 296 web tests and 84 API tests passed (380 total). Both production builds passed. Frontend full, frontend runtime-only and backend npm audits each reported zero known vulnerabilities. Local headless Chrome ran the compiled Argon2 worker under its CSP and the ZIP worker with synthetic data. Key derivation and ZIP extraction passed.
+
+Read-only checks matched all 29 rebuilt assets to hosted bytes and immutable caching. Hosted CSP passed. The full header check still fails on 12 document Cache-Control values as described in Step 17D. No cache exception, release or redeployment occurred. The owner's previous 15/15 production regression checks remain historical evidence.
+
+## Step 17D · Hosted security headers verified, document caching open · 17 December 2026
+
+After the owner corrected Render, read-only checks confirmed all 14 sampled paths serve the approved stronger HSTS policy. The previously missing security headers and immutable asset caching pass. The worker CSP check passes. The full hosted check still fails on 12 document Cache-Control values. Fresh misses and expired entries returned the same five-minute shared-cache lifetime. No exception has been approved. See the [deployment audit](DEPLOYMENT.md#step-17d-hosted-header-audit--17-december-2026).
+
+The 29 hashed assets in the release build matched the corresponding public files byte for byte. Local checks passed 296 web and 84 backend tests (380 total) and both production builds. The API npm audit reported zero advisories. The web audit reported one critical [Vite development server advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) affecting 8.3.6. Keep the development server off untrusted networks and upgrade to a patched version (8.3.7 or later on the 8.3 line) in a separate dependency update.
+
+## Historical v1.1.0 Argon2 worker incident · 17 December 2026
+
+The document CSP applied to the Argon2 worker blocked WebAssembly compilation during setup and unlock. The owner corrected the Render worker rule and reported HTTP 200 for backend health, HTTP 204 for API CORS preflight, HTTP 200 with JavaScript MIME for the worker and 15/15 manual production regression checks passed.
+
+Local checks passed 292 web and 84 API tests (376 total), including five new deployment regressions. Both production builds passed. The repository retains the original 29 rules, including 11 document CSP rules and a single hash-independent worker policy. No cryptography, authentication or production configuration was changed during this audit.
+
+Read-only hosted checks found the expected document CSP, no CSP on the application entry script and the exact worker policy on the current hashed JavaScript worker. The broader comparison found missing X-Frame-Options, Referrer-Policy and Permissions-Policy, different cache behavior and stronger HSTS. Full header parity remains open. See the [deployment runbook](DEPLOYMENT.md) for repeatable checks and remediation.
+
 ## Step 16 — Complete · v1.1.0 Google Sign-In · 16 December 2026
 
 Step 16H closes implementation and verification. The feature branch is an ancestor of main and its tree matches `262b3a8`, the last frontend deployment reported by the owner. Release preparation aligns the two package versions to 1.1.0 after that deployment. The tag and GitHub publication await approval.

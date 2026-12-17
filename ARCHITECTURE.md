@@ -28,6 +28,10 @@ flowchart TB
 
 The Render Static Site serves a static Vite build from apps/web. A separate Render Free Web Service runs the Node API and in-process cleanup loop from apps/api. Static delivery continues while the API sleeps. The browser uses the API's full HTTPS origin for cross-origin requests. GitHub hosts source and runs checks without a deployment job. The browser is trusted with plaintext. The API is trusted for authorization, key-envelope availability, quotas and record selection. Firebase authenticates identities. Atlas and R2 hold encrypted payloads and observable metadata.
 
+## Static release verification
+
+The release build fingerprints the public HTML, hashed assets and two public SVGs. The receipt lives outside the published directory. Verification compares responses from fixed public routes with that trusted local build and checks the document and worker policies separately. A matching digest covers those files only. It does not establish source provenance, verify the API or authenticate the build system.
+
 ## Authentication and vault ownership
 
 Both providers feed one Firebase ID-token observer. The API synchronizes the authenticated UID before the app checks vault status. An uninitialized vault enters setup and generates recovery material. An initialized vault enters the unlock guard. A synchronization or status error blocks access and cannot initialize a replacement vault.

@@ -1,0 +1,2 @@
+# Vite copies these public files verbatim. Match Render's checkout on Windows.
+apps/web/public/*.svg text eol=lf
